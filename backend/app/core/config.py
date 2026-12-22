@@ -17,6 +17,18 @@ class Settings(BaseSettings):
     allowed_hosts: str = "localhost,127.0.0.1"
     dev_mcp_token: SecretStr | None = None
 
+    database_url: SecretStr | None = None
+    db_schema: str | None = None  # tests run in a throwaway schema
+    session_days: int = 7
+
+    @property
+    def sqlalchemy_url(self) -> str | None:
+        """The Neon connection string, pointed at the psycopg 3 driver."""
+        if self.database_url is None or not self.database_url.get_secret_value():
+            return None
+        _, _, rest = self.database_url.get_secret_value().partition("://")
+        return f"postgresql+psycopg://{rest}"
+
 
 @lru_cache
 def get_settings() -> Settings:

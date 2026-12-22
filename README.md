@@ -14,7 +14,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 
 | Feature | Status |
 |---|---|
-| M1 Auth and profile | Not started |
+| M1 Auth and profile | In progress: signup, login and profile API tested; eval token next |
 | M2 Commerce API | Not started |
 | M3 MCP server | In progress: endpoint and bearer auth |
 | M4 Genie agent | Not started |
@@ -31,7 +31,8 @@ Backend (from `backend/`):
 python -m venv .venv
 .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --port 8000
+alembic upgrade head          # create the database tables
+python -m app --reload         # http://localhost:8000
 ```
 
 Frontend (from `frontend/`, in a second terminal):
@@ -43,7 +44,7 @@ npm run dev                   # http://localhost:5173
 
 To serve the built app from the backend alone, run `npm run build`, restart the backend and open http://localhost:8000.
 
-Tests and lint (from `backend/`): `pytest` and `ruff check .`
+Tests and lint (from `backend/`): `pytest` and `ruff check .`. Database tests need `DATABASE_URL`; they use a temporary schema and drop it afterwards.
 
 ## MCP endpoint
 
@@ -71,3 +72,4 @@ Not available yet.
 | 2026-12-22 | Claude Code | `.gitignore`, `.env.example`, README skeleton | |
 | 2026-12-22 | Claude Code | FastAPI and React skeleton with tests | |
 | 2026-12-22 | Claude Code | `/mcp` endpoint with bearer auth and tests | |
+| 2026-12-22 | Claude Code | Signup, login and profile API with tests | |
