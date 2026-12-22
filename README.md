@@ -16,7 +16,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 |---|---|
 | M1 Auth and profile | Not started |
 | M2 Commerce API | Not started |
-| M3 MCP server | Not started |
+| M3 MCP server | In progress: endpoint and bearer auth |
 | M4 Genie agent | Not started |
 | M5 Guardrails | Not started |
 | M6 Evals | Not started |
@@ -45,6 +45,16 @@ To serve the built app from the backend alone, run `npm run build`, restart the 
 
 Tests and lint (from `backend/`): `pytest` and `ruff check .`
 
+## MCP endpoint
+
+`/mcp` speaks Streamable HTTP and needs `Authorization: Bearer <token>`. It is a work in progress: it has one test tool, `whoami`. To try it locally, set `DEV_MCP_TOKEN` in `.env`, start the backend and run:
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+In the Inspector choose Streamable HTTP, enter `http://localhost:8000/mcp` and add the header.
+
 ## Live link
 
 Not deployed yet.
@@ -60,3 +70,4 @@ Not available yet.
 | 2026-12-22 | Claude Code | Dataset analysis and implementation plan | Reviewed the plan; chose FastAPI, React with JavaScript, Neon, Render and Groq; dropped Docker and CI; moved deployment to day 4 |
 | 2026-12-22 | Claude Code | `.gitignore`, `.env.example`, README skeleton | |
 | 2026-12-22 | Claude Code | FastAPI and React skeleton with tests | |
+| 2026-12-22 | Claude Code | `/mcp` endpoint with bearer auth and tests | |
