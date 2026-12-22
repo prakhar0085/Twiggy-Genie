@@ -23,7 +23,27 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 
 ## Setup
 
-Copy `.env.example` to `.env` and fill in the values. Run instructions will be added with the application code.
+Needs Python 3.13 and Node 24. Copy `.env.example` to `.env` and fill in the values.
+
+Backend (from `backend/`):
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+Frontend (from `frontend/`, in a second terminal):
+
+```bash
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+To serve the built app from the backend alone, run `npm run build`, restart the backend and open http://localhost:8000.
+
+Tests and lint (from `backend/`): `pytest` and `ruff check .`
 
 ## Live link
 
@@ -39,3 +59,4 @@ Not available yet.
 |---|---|---|---|
 | 2026-12-22 | Claude Code | Dataset analysis and implementation plan | Reviewed the plan; chose FastAPI, React with JavaScript, Neon, Render and Groq; dropped Docker and CI; moved deployment to day 4 |
 | 2026-12-22 | Claude Code | `.gitignore`, `.env.example`, README skeleton | |
+| 2026-12-22 | Claude Code | FastAPI and React skeleton with tests | |
