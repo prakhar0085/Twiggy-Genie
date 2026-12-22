@@ -31,6 +31,15 @@ async def signup(db: AsyncSession, email: str, password: str, profile: ProfileDa
     return user
 
 
+async def create_eval_user(db: AsyncSession, profile: ProfileData) -> User:
+    """A fresh account with no login, used by the automated graders."""
+    user = User(is_eval=True)
+    user.profile = Profile(**_profile_columns(profile))
+    db.add(user)
+    await db.commit()
+    return user
+
+
 async def authenticate(db: AsyncSession, email: str, password: str) -> User:
     user = await db.scalar(select(User).where(User.email == email.lower()))
     if not verify_password(password, user.password_hash if user else None):
@@ -62,6 +71,15 @@ async def user_for_token(db: AsyncSession, token: str, kinds: tuple[str, ...]) -
 async def revoke_token(db: AsyncSession, token: str) -> None:
     await db.execute(
         update(Token).where(Token.token_hash == hash_token(token)).values(revoked_at=func.now())
+    )
+    await db.commit()
+
+
+async def revoke_user_tokens(db: AsyncSession, user_id: uuid.UUID, kind: str) -> None:
+    await db.execute(
+        update(Token)
+        .where(Token.user_id == user_id, Token.kind == kind, Token.revoked_at.is_(None))
+        .values(revoked_at=func.now())
     )
     await db.commit()
 

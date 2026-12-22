@@ -15,11 +15,11 @@ class Settings(BaseSettings):
     frontend_dist: Path = REPO_ROOT / "frontend" / "dist"
     public_url: str = "http://localhost:8000"
     allowed_hosts: str = "localhost,127.0.0.1"
-    dev_mcp_token: SecretStr | None = None
 
     database_url: SecretStr | None = None
     db_schema: str | None = None  # tests run in a throwaway schema
     session_days: int = 7
+    token_days: int = 30  # MCP and eval tokens
 
     @property
     def sqlalchemy_url(self) -> str | None:

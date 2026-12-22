@@ -33,3 +33,15 @@ async def get_current_user(request: Request, db: Db) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def get_session_user(request: Request, db: Db) -> User:
+    """Only a logged-in browser. A leaked bearer token cannot mint more tokens."""
+    cookie = request.cookies.get(SESSION_COOKIE)
+    user = await service.user_for_token(db, cookie, ("session",)) if cookie else None
+    if user is None:
+        raise DomainError("UNAUTHENTICATED", "Log in to continue.", 401)
+    return user
+
+
+SessionUser = Annotated[User, Depends(get_session_user)]

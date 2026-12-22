@@ -22,6 +22,10 @@ class Database:
             self._engine = engine
             self._sessions = async_sessionmaker(engine, expire_on_commit=False)
 
+    @property
+    def configured(self) -> bool:
+        return self._engine is not None
+
     @asynccontextmanager
     async def session(self) -> AsyncIterator[AsyncSession]:
         if self._engine is None:

@@ -14,9 +14,9 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 
 | Feature | Status |
 |---|---|
-| M1 Auth and profile | In progress: signup, login and profile API tested; eval token next |
+| M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
 | M2 Commerce API | Not started |
-| M3 MCP server | In progress: endpoint and bearer auth |
+| M3 MCP server | In progress: endpoint and per-user tokens; ordering tools still to build |
 | M4 Genie agent | Not started |
 | M5 Guardrails | Not started |
 | M6 Evals | Not started |
@@ -46,9 +46,19 @@ To serve the built app from the backend alone, run `npm run build`, restart the 
 
 Tests and lint (from `backend/`): `pytest` and `ruff check .`. Database tests need `DATABASE_URL`; they use a temporary schema and drop it afterwards.
 
+## Getting a test token
+
+```bash
+curl -X POST http://localhost:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
+```
+
+Each call creates a fresh user and returns `{"token": "..."}`. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`; `city` is Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune. A logged-in user can also create a token with `POST /api/me/tokens`.
+
 ## MCP endpoint
 
-`/mcp` speaks Streamable HTTP and needs `Authorization: Bearer <token>`. It is a work in progress: it has one test tool, `whoami`. To try it locally, set `DEV_MCP_TOKEN` in `.env`, start the backend and run:
+`/mcp` speaks Streamable HTTP and needs `Authorization: Bearer <token>`. It is a work in progress: it has one test tool, `whoami`. To try it locally, start the backend and run:
 
 ```bash
 npx @modelcontextprotocol/inspector
@@ -73,3 +83,4 @@ Not available yet.
 | 2026-12-22 | Claude Code | FastAPI and React skeleton with tests | |
 | 2026-12-22 | Claude Code | `/mcp` endpoint with bearer auth and tests | |
 | 2026-12-22 | Claude Code | Signup, login and profile API with tests | |
+| 2026-12-22 | Claude Code | Eval token endpoint and database tokens on `/mcp`, with tests | |

@@ -1,16 +1,13 @@
 """/mcp over real HTTP: exact path, bearer auth, host check and a tool call."""
 
-import socket
-import threading
-import time
 from collections.abc import Iterator
-from pathlib import Path
 
 import httpx2
 import pytest
-import uvicorn
+from live_server import serve
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from mcp.server.auth.provider import AccessToken, TokenVerifier
 
 from app.core.config import Settings
 from app.main import create_app
@@ -29,28 +26,18 @@ INITIALIZE = {
 HEADERS = {"Accept": "application/json, text/event-stream"}
 
 
+class FixedTokenVerifier(TokenVerifier):
+    async def verify_token(self, token: str) -> AccessToken | None:
+        if token != TOKEN:
+            return None
+        return AccessToken(token=token, client_id="test", scopes=[], subject="test-user")
+
+
 @pytest.fixture(scope="module")
-def url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
-    dist: Path = tmp_path_factory.mktemp("dist")
-    (dist / "index.html").write_text("<div id=root></div>", encoding="utf-8")
-    settings = Settings(
-        frontend_dist=dist,
-        dev_mcp_token=TOKEN,
-        allowed_hosts="127.0.0.1",
-        public_url="http://localhost:8000",
-    )
-    sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
-    server = uvicorn.Server(uvicorn.Config(create_app(settings), log_level="warning"))
-    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 10
-    while not server.started:
-        assert time.monotonic() < deadline, "server did not start"
-        time.sleep(0.05)
-    yield f"http://127.0.0.1:{sock.getsockname()[1]}/mcp"
-    server.should_exit = True
-    thread.join(timeout=10)
+def url() -> Iterator[str]:
+    settings = Settings(allowed_hosts="127.0.0.1", public_url="http://localhost:8000")
+    with serve(create_app(settings, FixedTokenVerifier())) as base_url:
+        yield f"{base_url}/mcp"
 
 
 @pytest.mark.parametrize("authorization", [None, "Bearer wrong", "Basic abc", "Bearer"])
@@ -80,4 +67,4 @@ async def test_client_lists_and_calls_a_tool(url: str, mode: str) -> None:
             tools = await client.list_tools()
             result = await client.call_tool("whoami", {})
     assert [t.name for t in tools.tools] == ["whoami"]
-    assert result.structured_content == {"user_id": "dev-user"}
+    assert result.structured_content == {"user_id": "test-user"}
