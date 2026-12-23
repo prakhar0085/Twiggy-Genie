@@ -13,6 +13,9 @@ class SearchFilters(BaseModel):
     )
     cuisine: str | None = Field(default=None, max_length=40)
     veg_only: bool = False
+    exclude_allergens: list[str] = Field(
+        default_factory=list, max_length=20, description="Added to the profile's allergens"
+    )
     min_rating: float | None = Field(default=None, ge=0, le=5, description="Restaurant rating")
     max_price: int | None = Field(default=None, gt=0, description="Price of one dish, rupees")
     min_spice: int | None = Field(default=None, ge=0, le=5)
@@ -53,9 +56,12 @@ class RestaurantMatch(RestaurantInfo):
 class SearchResult(BaseModel):
     restaurants: list[RestaurantMatch]
     total_restaurants: int
+    warnings: list[str] = []
 
 
 class Menu(BaseModel):
     restaurant: RestaurantInfo
     delivers_to_you: bool
-    items: list[DishInfo]
+    items: list[DishInfo]  # only dishes that are safe for the user
+    hidden_unsafe_count: int
+    warnings: list[str] = []

@@ -18,7 +18,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | M2 Commerce API | In progress: data, search, menus and ETA done; cart and orders still to build |
 | M3 MCP server | In progress: endpoint and per-user tokens; ordering tools still to build |
 | M4 Genie agent | Not started |
-| M5 Guardrails | Not started |
+| M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks still to build |
 | M6 Evals | Not started |
 
 ## Setup
@@ -71,6 +71,10 @@ In the Inspector choose Streamable HTTP, enter `http://localhost:8000/mcp` and a
 
 Preparation time plus straight-line distance at an assumed 20 km/h. Restaurants marked `is_open: false` never take orders. Their `open_hours` are applied only when `ENFORCE_OPEN_HOURS=true`; it is off by default so tests run at any time of day.
 
+## Safety rules
+
+Diet and allergies are enforced in code (`backend/app/domain/guardrails/`), not in a prompt. A request can add restrictions but never remove the profile's. Unsafe dishes are not listed. For an allergen the menu data does not record (such as fish or sesame), dishes naming it are hidden and a warning says the rest cannot be verified. The data does not cover cross-contamination.
+
 ## Live link
 
 Not deployed yet.
@@ -91,3 +95,4 @@ Not available yet.
 | 2026-12-22 | Claude Code | Eval token endpoint and database tokens on `/mcp`, with tests | |
 | 2026-12-23 | Claude Code | Restaurant and dish tables, dataset seed script, tests | |
 | 2026-12-23 | Claude Code | Restaurant search, menus and delivery time, with tests | |
+| 2026-12-23 | Claude Code | Diet and allergen rules with tests over the whole dataset | |

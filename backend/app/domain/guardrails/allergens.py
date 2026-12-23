@@ -26,6 +26,12 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "milk": ("dairy",),
     "lactose": ("dairy",),
     "paneer": ("dairy",),
+    "cheese": ("dairy",),
+    "butter": ("dairy",),
+    "ghee": ("dairy",),
+    "curd": ("dairy",),
+    "yogurt": ("dairy",),
+    "shell fish": ("shellfish",),
     "wheat": ("gluten",),
     "soya": ("soy",),
     "soybean": ("soy",),
@@ -38,15 +44,27 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 
 
+_FILLER = {"allergy", "allergic", "intolerance", "intolerant", "free", "no"}
+
+
+def _lookup(term: str) -> tuple[str, ...]:
+    canonical = term.replace(" ", "_")
+    if canonical in KNOWN_ALLERGENS:
+        return (canonical,)
+    return _SYNONYMS.get(term, _SYNONYMS.get(canonical, ()))
+
+
 def normalize_allergens(values: list[str]) -> list[str]:
     result: set[str] = set()
     for value in values:
-        term = " ".join(value.strip().lower().replace("-", " ").split())
+        words = value.lower().replace("-", " ").split()
+        term = " ".join(w for w in words if w not in _FILLER)
         if not term:
             continue
-        canonical = term.replace(" ", "_")
-        if canonical in KNOWN_ALLERGENS:
-            result.add(canonical)
-        else:
-            result.update(_SYNONYMS.get(term, _SYNONYMS.get(canonical, (term,))))
+        if found := _lookup(term):
+            result.update(found)
+            continue
+        result.add(term)
+        # "peanut oil" must still block peanuts.
+        result.update(a for word in term.split() for a in _lookup(word))
     return sorted(result)

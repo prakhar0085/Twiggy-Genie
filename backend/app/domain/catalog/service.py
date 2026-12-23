@@ -8,6 +8,7 @@ from app.core.errors import DomainError
 from app.db.models import Dish, Profile, Restaurant
 from app.domain.catalog.eta import distance_km, travel_minutes
 from app.domain.catalog.hours import accepts_orders
+from app.domain.guardrails.rules import Restrictions
 from app.schemas.catalog import (
     DishInfo,
     Menu,
@@ -96,8 +97,11 @@ async def search(
     if filters.max_spice is not None:
         query = query.where(Dish.spice_level <= filters.max_spice)
 
+    restrictions = Restrictions.build(profile.diet, profile.allergens, filters.exclude_allergens)
     grouped: dict[str, tuple[Restaurant, list[DishInfo]]] = {}
     for dish, restaurant in (await db.execute(query)).all():
+        if not restrictions.allows(dish):
+            continue
         info = _dish_info(dish, _travel(restaurant, profile))
         if filters.max_eta_minutes is not None and info.eta_minutes > filters.max_eta_minutes:
             continue
@@ -128,7 +132,11 @@ async def search(
         "price": lambda r: (r.dishes[0].price, -r.rating, r.id),
     }[filters.sort]
     matches.sort(key=restaurant_order)
-    return SearchResult(restaurants=matches[: filters.limit], total_restaurants=len(matches))
+    return SearchResult(
+        restaurants=matches[: filters.limit],
+        total_restaurants=len(matches),
+        warnings=restrictions.warnings(),
+    )
 
 
 async def menu(
@@ -142,8 +150,13 @@ async def menu(
     dishes = await db.scalars(
         select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id)
     )
+    restrictions = Restrictions.build(profile.diet, profile.allergens)
+    everything = dishes.all()
+    safe = [dish for dish in everything if restrictions.allows(dish)]
     return Menu(
+        hidden_unsafe_count=len(everything) - len(safe),
+        warnings=restrictions.warnings(),
         restaurant=RestaurantInfo(**_restaurant_info(restaurant, enforce_hours=enforce_hours)),
         delivers_to_you=delivers,
-        items=[_dish_info(dish, travel) for dish in dishes],
+        items=[_dish_info(dish, travel) for dish in safe],
     )
