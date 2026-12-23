@@ -37,6 +37,24 @@ class PlaceOrderRequest(BaseModel):
     )
 
 
+class OrderEventView(BaseModel):
+    status: str
+    at: datetime
+
+
+class OrderView(BaseModel):
+    order_id: str
+    status: str
+    restaurant: CartRestaurant
+    items: list[CartLine]
+    total: int
+    address: DeliveryAddress
+    eta_minutes: int  # minutes still to wait; 0 once delivered or cancelled
+    can_cancel: bool
+    placed_at: datetime
+    history: list[OrderEventView]
+
+
 class PlacedOrder(BaseModel):
     order_id: str
     status: str

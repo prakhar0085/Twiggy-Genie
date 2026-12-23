@@ -15,7 +15,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | Feature | Status |
 |---|---|
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
-| M2 Commerce API | In progress: data, search, menus and ETA done; cart, preview and place order done; tracking and cancel still to build |
+| M2 Commerce API | In progress: data, search, menus and ETA done; Done in the API: search, menus, cart, preview, order, tracking and cancel |
 | M3 MCP server | In progress: endpoint and per-user tokens; ordering tools still to build |
 | M4 Genie agent | Not started |
 | M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
@@ -79,6 +79,10 @@ Diet and allergies are enforced in code (`backend/app/domain/guardrails/`), not 
 
 `place_order` succeeds only with an id from `preview_order` that belongs to the same user, is unused, has not expired (10 minutes) and matches the cart as it is now. Safety rules, the restaurant and the price are checked again while placing. Orders above ₹2,000 also need `acknowledge_high_value`. A prompt cannot guarantee any of this; a database transaction can.
 
+## Order lifecycle
+
+`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`, one step every `SIM_STEP_SECONDS` (60 by default). An order can be cancelled while `PLACED` or `ACCEPTED`.
+
 ## Live link
 
 Not deployed yet.
@@ -102,3 +106,4 @@ Not available yet.
 | 2026-12-23 | Claude Code | Diet and allergen rules with tests over the whole dataset | |
 | 2026-12-23 | Claude Code | Cart with safety, restaurant and spending-limit checks, with tests | |
 | 2026-12-23 | Claude Code | Order preview and placing with a single-use confirmation id, with tests | |
+| 2026-12-23 | Claude Code | Order simulator, tracking and cancellation, with tests | |

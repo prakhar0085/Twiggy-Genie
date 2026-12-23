@@ -1,5 +1,6 @@
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -11,6 +12,7 @@ from app.api.routes import auth, cart, catalog, eval, health, orders, profile, t
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError
 from app.db.session import Database
+from app.jobs.order_simulator import OrderSimulator
 from app.mcp_server.auth import DatabaseTokenVerifier
 from app.mcp_server.server import build_mcp_route, build_mcp_server
 from app.web import mount_frontend
@@ -31,16 +33,23 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
     settings = settings or get_settings()
     database = Database(settings)
     mcp_server = build_mcp_server()
+    simulator = OrderSimulator(database, settings.sim_step_seconds)
 
-    @asynccontextmanager
+    @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(simulator.run()) if database.configured else None
         async with mcp_server.session_manager.run():
             yield
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         await database.dispose()
 
     app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
     app.state.settings = settings
     app.state.database = database
+    app.state.simulator = simulator
     app.add_exception_handler(DomainError, domain_error)
     app.add_exception_handler(RequestValidationError, invalid_request)
     for router in (
