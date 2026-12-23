@@ -15,7 +15,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | Feature | Status |
 |---|---|
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
-| M2 Commerce API | Not started |
+| M2 Commerce API | In progress: data loaded; search and ordering still to build |
 | M3 MCP server | In progress: endpoint and per-user tokens; ordering tools still to build |
 | M4 Genie agent | Not started |
 | M5 Guardrails | Not started |
@@ -32,6 +32,7 @@ python -m venv .venv
 .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 alembic upgrade head          # create the database tables
+python -m scripts.seed        # load 120 restaurants and 3,000 dishes
 python -m app --reload         # http://localhost:8000
 ```
 
@@ -84,3 +85,4 @@ Not available yet.
 | 2026-12-22 | Claude Code | `/mcp` endpoint with bearer auth and tests | |
 | 2026-12-22 | Claude Code | Signup, login and profile API with tests | |
 | 2026-12-22 | Claude Code | Eval token endpoint and database tokens on `/mcp`, with tests | |
+| 2026-12-23 | Claude Code | Restaurant and dish tables, dataset seed script, tests | |

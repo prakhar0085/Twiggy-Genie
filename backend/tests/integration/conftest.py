@@ -5,7 +5,7 @@ from collections.abc import Iterator
 
 import pytest
 from live_server import serve
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, text
 
 from app.core.config import Settings, get_settings
 from app.db import models  # noqa: F401
@@ -14,7 +14,7 @@ from app.main import create_app
 
 
 @pytest.fixture(scope="session")
-def db_server() -> Iterator[str]:
+def db_schema() -> Iterator[tuple[str, Engine]]:
     url = get_settings().sqlalchemy_url
     if not url:
         pytest.skip("DATABASE_URL is not set")
@@ -23,15 +23,21 @@ def db_server() -> Iterator[str]:
     with engine.begin() as connection:
         connection.execute(text(f'CREATE SCHEMA "{schema}"'))
     try:
-        Base.metadata.create_all(engine.execution_options(schema_translate_map={None: schema}))
-        settings = Settings(
-            db_schema=schema,
-            public_url="http://localhost:8000",
-            allowed_hosts="127.0.0.1",
-        )
-        with serve(create_app(settings)) as base_url:
-            yield base_url
+        scoped = engine.execution_options(schema_translate_map={None: schema})
+        Base.metadata.create_all(scoped)
+        yield schema, scoped
     finally:
         with engine.begin() as connection:
             connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
         engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def db_server(db_schema: tuple[str, Engine]) -> Iterator[str]:
+    settings = Settings(
+        db_schema=db_schema[0],
+        public_url="http://localhost:8000",
+        allowed_hosts="127.0.0.1",
+    )
+    with serve(create_app(settings)) as base_url:
+        yield base_url
