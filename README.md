@@ -15,7 +15,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | Feature | Status |
 |---|---|
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
-| M2 Commerce API | In progress: data loaded; search and ordering still to build |
+| M2 Commerce API | In progress: data, search, menus and ETA done; cart and orders still to build |
 | M3 MCP server | In progress: endpoint and per-user tokens; ordering tools still to build |
 | M4 Genie agent | Not started |
 | M5 Guardrails | Not started |
@@ -67,6 +67,10 @@ npx @modelcontextprotocol/inspector
 
 In the Inspector choose Streamable HTTP, enter `http://localhost:8000/mcp` and add the header.
 
+## Delivery time
+
+Preparation time plus straight-line distance at an assumed 20 km/h. Restaurants marked `is_open: false` never take orders. Their `open_hours` are applied only when `ENFORCE_OPEN_HOURS=true`; it is off by default so tests run at any time of day.
+
 ## Live link
 
 Not deployed yet.
@@ -86,3 +90,4 @@ Not available yet.
 | 2026-12-22 | Claude Code | Signup, login and profile API with tests | |
 | 2026-12-22 | Claude Code | Eval token endpoint and database tokens on `/mcp`, with tests | |
 | 2026-12-23 | Claude Code | Restaurant and dish tables, dataset seed script, tests | |
+| 2026-12-23 | Claude Code | Restaurant search, menus and delivery time, with tests | |

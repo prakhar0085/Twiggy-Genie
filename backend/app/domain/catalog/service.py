@@ -1,0 +1,149 @@
+"""Restaurant search and menus. No FastAPI, no LLM."""
+
+from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
+
+from app.core.errors import DomainError
+from app.db.models import Dish, Profile, Restaurant
+from app.domain.catalog.eta import distance_km, travel_minutes
+from app.domain.catalog.hours import accepts_orders
+from app.schemas.catalog import (
+    DishInfo,
+    Menu,
+    RestaurantInfo,
+    RestaurantMatch,
+    SearchFilters,
+    SearchResult,
+)
+
+DISHES_PER_RESTAURANT = 5
+
+
+def _words(query: str) -> list[str]:
+    """Search words with a plural "s" removed, so "dosas" finds "Masala Dosa"."""
+    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in query.lower().split()]
+
+
+def _has(column: InstrumentedAttribute[str], word: str) -> ColumnElement[bool]:
+    return column.icontains(word, autoescape=True)  # % and _ are taken literally
+
+
+def _travel(restaurant: Restaurant, profile: Profile) -> int:
+    return travel_minutes(distance_km(profile.lat, profile.lng, restaurant.lat, restaurant.lng))
+
+
+def _dish_info(dish: Dish, travel: int | None) -> DishInfo:
+    return DishInfo(
+        id=dish.id,
+        name=dish.name,
+        price=dish.price,
+        veg_type=dish.veg_type,
+        jain_friendly=dish.jain_friendly,
+        spice_level=dish.spice_level,
+        allergens=dish.allergens,
+        rating=dish.rating,
+        eta_minutes=None if travel is None else dish.prep_minutes + travel,
+    )
+
+
+def _restaurant_info(restaurant: Restaurant, *, enforce_hours: bool) -> dict:
+    return {
+        "id": restaurant.id,
+        "name": restaurant.name,
+        "city": restaurant.city,
+        "cuisine": restaurant.cuisine,
+        "rating": restaurant.rating,
+        "price_band": restaurant.price_band,
+        "is_open": accepts_orders(
+            restaurant.is_open,
+            restaurant.opens_at,
+            restaurant.closes_at,
+            enforce_hours=enforce_hours,
+        ),
+    }
+
+
+async def search(
+    db: AsyncSession, profile: Profile, filters: SearchFilters, *, enforce_hours: bool
+) -> SearchResult:
+    """Open restaurants in the user's city that have at least one matching dish."""
+    query = (
+        select(Dish, Restaurant)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.city == profile.city, Restaurant.is_open)
+    )
+    if words := _words(filters.query or ""):
+        # Either a dish search ("chinese noodles": each word in the dish name or cuisine)
+        # or a restaurant search (every word in its name). Words are never split between
+        # a restaurant name and a dish: "masala dosa" must not match any masala at "Dosa Co".
+        query = query.where(
+            or_(
+                and_(*(or_(_has(Dish.name, w), _has(Restaurant.cuisine, w)) for w in words)),
+                and_(*(_has(Restaurant.name, w) for w in words)),
+            )
+        )
+    if filters.cuisine:
+        query = query.where(Restaurant.cuisine.ilike(filters.cuisine.strip()))
+    if filters.veg_only:
+        query = query.where(Dish.veg_type == "veg")
+    if filters.min_rating is not None:
+        query = query.where(Restaurant.rating >= filters.min_rating)
+    if filters.max_price is not None:
+        query = query.where(Dish.price <= filters.max_price)
+    if filters.min_spice is not None:
+        query = query.where(Dish.spice_level >= filters.min_spice)
+    if filters.max_spice is not None:
+        query = query.where(Dish.spice_level <= filters.max_spice)
+
+    grouped: dict[str, tuple[Restaurant, list[DishInfo]]] = {}
+    for dish, restaurant in (await db.execute(query)).all():
+        info = _dish_info(dish, _travel(restaurant, profile))
+        if filters.max_eta_minutes is not None and info.eta_minutes > filters.max_eta_minutes:
+            continue
+        grouped.setdefault(restaurant.id, (restaurant, []))[1].append(info)
+
+    dish_order = {
+        "rating": lambda d: (-d.rating, d.price, d.id),
+        "eta": lambda d: (d.eta_minutes, -d.rating, d.id),
+        "price": lambda d: (d.price, -d.rating, d.id),
+    }[filters.sort]
+    matches = []
+    for restaurant, dishes in grouped.values():
+        info = _restaurant_info(restaurant, enforce_hours=enforce_hours)
+        if not info["is_open"]:
+            continue
+        dishes.sort(key=dish_order)
+        matches.append(
+            RestaurantMatch(
+                **info,
+                eta_minutes=min(d.eta_minutes for d in dishes),
+                matching_dish_count=len(dishes),
+                dishes=dishes[:DISHES_PER_RESTAURANT],
+            )
+        )
+    restaurant_order = {
+        "rating": lambda r: (-r.rating, r.eta_minutes, r.id),
+        "eta": lambda r: (r.eta_minutes, -r.rating, r.id),
+        "price": lambda r: (r.dishes[0].price, -r.rating, r.id),
+    }[filters.sort]
+    matches.sort(key=restaurant_order)
+    return SearchResult(restaurants=matches[: filters.limit], total_restaurants=len(matches))
+
+
+async def menu(
+    db: AsyncSession, profile: Profile, restaurant_id: str, *, enforce_hours: bool
+) -> Menu:
+    restaurant = await db.get(Restaurant, restaurant_id.strip().upper())
+    if restaurant is None:
+        raise DomainError("NOT_FOUND", "No such restaurant.", 404)
+    delivers = restaurant.city == profile.city
+    travel = _travel(restaurant, profile) if delivers else None
+    dishes = await db.scalars(
+        select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id)
+    )
+    return Menu(
+        restaurant=RestaurantInfo(**_restaurant_info(restaurant, enforce_hours=enforce_hours)),
+        delivers_to_you=delivers,
+        items=[_dish_info(dish, travel) for dish in dishes],
+    )

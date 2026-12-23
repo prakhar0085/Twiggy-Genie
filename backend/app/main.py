@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from mcp.server.auth.provider import TokenVerifier
 
-from app.api.routes import auth, eval, health, profile, tokens
+from app.api.routes import auth, catalog, eval, health, profile, tokens
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError
 from app.db.session import Database
@@ -43,7 +43,14 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
     app.state.database = database
     app.add_exception_handler(DomainError, domain_error)
     app.add_exception_handler(RequestValidationError, invalid_request)
-    for router in (health.router, auth.router, profile.router, tokens.router, eval.router):
+    for router in (
+        health.router,
+        auth.router,
+        profile.router,
+        tokens.router,
+        eval.router,
+        catalog.router,
+    ):
         app.include_router(router)
     app.router.routes.append(
         build_mcp_route(mcp_server, verifier or DatabaseTokenVerifier(database), settings)

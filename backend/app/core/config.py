@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     db_schema: str | None = None  # tests run in a throwaway schema
     session_days: int = 7
     token_days: int = 30  # MCP and eval tokens
+    enforce_open_hours: bool = False
 
     @property
     def sqlalchemy_url(self) -> str | None:

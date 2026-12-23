@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.db import models  # noqa: F401
 from app.db.base import Base
 from app.main import create_app
+from scripts.seed import seed
 
 
 @pytest.fixture(scope="session")
@@ -41,3 +42,9 @@ def db_server(db_schema: tuple[str, Engine]) -> Iterator[str]:
     )
     with serve(create_app(settings)) as base_url:
         yield base_url
+
+
+@pytest.fixture(scope="session")
+def catalog(db_schema: tuple[str, Engine]) -> None:
+    """Load the dataset into the test schema once."""
+    seed(db_schema[1])
