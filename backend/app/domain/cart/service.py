@@ -42,7 +42,7 @@ def restrictions_for(user: User, cart: Cart, extra: list[str] | None = None) -> 
     )
 
 
-def _tightest(*limits: int | None) -> int | None:
+def tightest(*limits: int | None) -> int | None:
     return min((limit for limit in limits if limit is not None), default=None)
 
 
@@ -66,7 +66,7 @@ async def add_to_cart(
         restrictions = restrictions_for(user, cart, request.exclude_allergens)
         restrictions.require(dish)
         restaurant = await db.get(Restaurant, dish.restaurant_id)
-        _require_orderable(user, restaurant, enforce_hours=enforce_hours)
+        require_orderable(user, restaurant, enforce_hours=enforce_hours)
 
         if cart.restaurant_id not in (None, restaurant.id):
             if not request.replace_cart:
@@ -96,7 +96,7 @@ async def add_to_cart(
         cart.restaurant_id, cart.constraints = None, {}
     elif request.quantity:
         # Keep what the user said, so later calls and the order preview obey it too.
-        max_total = _tightest(cart.constraints.get("max_total"), request.max_total)
+        max_total = tightest(cart.constraints.get("max_total"), request.max_total)
         total = sum(line.quantity * dish.price for line, dish in lines)
         if max_total is not None and total > max_total:
             raise DomainError(
@@ -132,7 +132,7 @@ async def empty(db: AsyncSession, cart: Cart) -> None:
     cart.version += 1
 
 
-def _require_orderable(user: User, restaurant: Restaurant, *, enforce_hours: bool) -> None:
+def require_orderable(user: User, restaurant: Restaurant, *, enforce_hours: bool) -> None:
     if restaurant.city != user.profile.city:
         raise DomainError(
             "OUT_OF_CITY", f"{restaurant.name} does not deliver to {user.profile.city}.", 409

@@ -15,10 +15,10 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | Feature | Status |
 |---|---|
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
-| M2 Commerce API | In progress: data, search, menus and ETA done; cart done; orders still to build |
+| M2 Commerce API | In progress: data, search, menus and ETA done; cart, preview and place order done; tracking and cancel still to build |
 | M3 MCP server | In progress: endpoint and per-user tokens; ordering tools still to build |
 | M4 Genie agent | Not started |
-| M5 Guardrails | In progress: diet and allergen rules on search and menus; cart checks done; order checks still to build |
+| M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
 | M6 Evals | Not started |
 
 ## Setup
@@ -75,6 +75,10 @@ Preparation time plus straight-line distance at an assumed 20 km/h. Restaurants 
 
 Diet and allergies are enforced in code (`backend/app/domain/guardrails/`), not in a prompt. A request can add restrictions but never remove the profile's. Unsafe dishes are not listed. For an allergen the menu data does not record (such as fish or sesame), dishes naming it are hidden and a warning says the rest cannot be verified. The data does not cover cross-contamination.
 
+## Why the confirmation id is in code
+
+`place_order` succeeds only with an id from `preview_order` that belongs to the same user, is unused, has not expired (10 minutes) and matches the cart as it is now. Safety rules, the restaurant and the price are checked again while placing. Orders above ₹2,000 also need `acknowledge_high_value`. A prompt cannot guarantee any of this; a database transaction can.
+
 ## Live link
 
 Not deployed yet.
@@ -97,3 +101,4 @@ Not available yet.
 | 2026-12-23 | Claude Code | Restaurant search, menus and delivery time, with tests | |
 | 2026-12-23 | Claude Code | Diet and allergen rules with tests over the whole dataset | |
 | 2026-12-23 | Claude Code | Cart with safety, restaurant and spending-limit checks, with tests | |
+| 2026-12-23 | Claude Code | Order preview and placing with a single-use confirmation id, with tests | |

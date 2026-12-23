@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from mcp.server.auth.provider import TokenVerifier
 
-from app.api.routes import auth, cart, catalog, eval, health, profile, tokens
+from app.api.routes import auth, cart, catalog, eval, health, orders, profile, tokens
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError
 from app.db.session import Database
@@ -51,6 +51,7 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
         eval.router,
         catalog.router,
         cart.router,
+        orders.router,
     ):
         app.include_router(router)
     app.router.routes.append(

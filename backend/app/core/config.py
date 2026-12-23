@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     session_days: int = 7
     token_days: int = 30  # MCP and eval tokens
     enforce_open_hours: bool = False
+    confirmation_ttl_seconds: int = 600
+    sim_step_seconds: int = 60
 
     @property
     def sqlalchemy_url(self) -> str | None:
