@@ -16,7 +16,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 |---|---|
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
 | M2 Commerce API | In progress: data, search, menus and ETA done; Done in the API: search, menus, cart, preview, order, tracking and cancel |
-| M3 MCP server | All 8 tools built; still to be checked in Cursor and Claude Desktop |
+| M3 MCP server | All 8 tools built; checked with MCP Inspector and mcp-remote, not yet inside Claude Desktop or Cursor |
 | M4 Genie agent | Not started |
 | M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
 | M6 Evals | Not started |
@@ -59,7 +59,9 @@ Each call creates a fresh user and returns `{"token": "..."}`. `diet` is `veg`, 
 
 ## MCP endpoint
 
-`/mcp` speaks Streamable HTTP and needs `Authorization: Bearer <token>`. | Tool | What it does |
+`/mcp` speaks Streamable HTTP and needs `Authorization: Bearer <token>`.
+
+| Tool | What it does |
 |---|---|
 | `search_restaurants` | Safe dishes from open restaurants in your city |
 | `get_menu` | One restaurant's safe dishes |
@@ -70,13 +72,78 @@ Each call creates a fresh user and returns `{"token": "..."}`. `diet` is `veg`, 
 | `track_order` | Status and history |
 | `cancel_order` | Cancel while `PLACED` or `ACCEPTED` |
 
-The server cannot see whether a person approved an order in an outside assistant. It guarantees a valid, single-use confirmation; approval relies on the assistant asking before it runs `place_order`. To try it locally, start the backend and run:
+The server cannot see whether a person approved an order in an outside assistant. It guarantees a valid, single-use confirmation; approval relies on the assistant asking before it runs `place_order`.
+
+## Connect an assistant
+
+Get a token first (see [Getting a test token](#getting-a-test-token)) and start the backend. The examples use `http://localhost:8000/mcp`; for a deployed app, use its HTTPS address.
+
+In PowerShell:
+
+```powershell
+(Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/eval/token -ContentType "application/json" -Body '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}').token
+```
+
+Keep tokens out of git. They expire after 30 days.
+
+### MCP Inspector
 
 ```bash
 npx @modelcontextprotocol/inspector
 ```
 
-In the Inspector choose Streamable HTTP, enter `http://localhost:8000/mcp` and add the header.
+Choose Streamable HTTP, enter the `/mcp` address, add the header `Authorization: Bearer <token>` and connect.
+
+From the command line:
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:8000/mcp --transport http --header "Authorization: Bearer <token>" --method tools/list
+```
+
+### Claude Desktop
+
+Claude Desktop reaches the server through the [`mcp-remote`](https://github.com/punkpeye/mcp-remote) bridge (needs Node). Open Settings, then Developer, then Edit Config, and add:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote", "http://localhost:8000/mcp",
+        "--transport", "http-only", "--no-oauth",
+        "--header", "Authorization:${AUTH_HEADER}"
+      ],
+      "env": { "AUTH_HEADER": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Leave no space after `Authorization:`; on Windows a space inside `args` gets mangled. Restart Claude Desktop afterwards.
+
+### Cursor
+
+Add this to `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:8000/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+### Try it
+
+"Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian."
+
+The assistant should search, add to the cart, show you the preview and place the order only after you say yes.
+
+Checked so far: MCP Inspector and the `mcp-remote` bridge. Not yet checked inside Claude Desktop or Cursor themselves.
 
 ## Delivery time
 
@@ -127,3 +194,4 @@ Not available yet.
 | 2026-12-24 | Claude Code | MCP preview, place, track and cancel tools, with tests | |
 | 2026-12-24 | Claude Code | MCP security tests: bad tokens, replay, stale confirmations, isolation | |
 | 2026-12-24 | Claude Code | Injection, allergen and budget trap tests; fixed a mentioned allergy being forgotten; rate limit | |
+| 2026-12-24 | Claude Code | MCP client setup instructions; checked the mcp-remote bridge | |
