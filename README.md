@@ -121,3 +121,4 @@ Not available yet.
 | 2026-12-24 | Claude Code | MCP search_restaurants and get_menu tools, with tests | |
 | 2026-12-24 | Claude Code | MCP add_to_cart and view_cart tools, with tests | |
 | 2026-12-24 | Claude Code | MCP preview, place, track and cancel tools, with tests | |
+| 2026-12-24 | Claude Code | MCP security tests: bad tokens, replay, stale confirmations, isolation | |
