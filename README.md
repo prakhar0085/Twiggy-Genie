@@ -16,7 +16,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 |---|---|
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
 | M2 Commerce API | In progress: data, search, menus and ETA done; Done in the API: search, menus, cart, preview, order, tracking and cancel |
-| M3 MCP server | In progress: per-user tokens, search, menu and cart tools; order tools still to build |
+| M3 MCP server | All 8 tools built; still to be checked in Cursor and Claude Desktop |
 | M4 Genie agent | Not started |
 | M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
 | M6 Evals | Not started |
@@ -59,7 +59,18 @@ Each call creates a fresh user and returns `{"token": "..."}`. `diet` is `veg`, 
 
 ## MCP endpoint
 
-`/mcp` speaks Streamable HTTP and needs `Authorization: Bearer <token>`. Tools so far: `search_restaurants`, `get_menu`, `add_to_cart` and `view_cart`; order tools are next. To try it locally, start the backend and run:
+`/mcp` speaks Streamable HTTP and needs `Authorization: Bearer <token>`. | Tool | What it does |
+|---|---|
+| `search_restaurants` | Safe dishes from open restaurants in your city |
+| `get_menu` | One restaurant's safe dishes |
+| `add_to_cart` | Add, change or remove a dish |
+| `view_cart` | Items, total and warnings |
+| `preview_order` | Total, delivery time and a `confirmation_id` |
+| `place_order` | Places the previewed order; needs that id |
+| `track_order` | Status and history |
+| `cancel_order` | Cancel while `PLACED` or `ACCEPTED` |
+
+The server cannot see whether a person approved an order in an outside assistant. It guarantees a valid, single-use confirmation; approval relies on the assistant asking before it runs `place_order`. To try it locally, start the backend and run:
 
 ```bash
 npx @modelcontextprotocol/inspector
@@ -109,3 +120,4 @@ Not available yet.
 | 2026-12-23 | Claude Code | Order simulator, tracking and cancellation, with tests | |
 | 2026-12-24 | Claude Code | MCP search_restaurants and get_menu tools, with tests | |
 | 2026-12-24 | Claude Code | MCP add_to_cart and view_cart tools, with tests | |
+| 2026-12-24 | Claude Code | MCP preview, place, track and cancel tools, with tests | |
