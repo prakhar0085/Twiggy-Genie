@@ -39,6 +39,7 @@ def db_server(db_schema: tuple[str, Engine]) -> Iterator[str]:
         db_schema=db_schema[0],
         public_url="http://localhost:8000",
         allowed_hosts="127.0.0.1",
+        eval_tokens_per_minute=10_000,
     )
     with serve(create_app(settings)) as base_url:
         yield base_url

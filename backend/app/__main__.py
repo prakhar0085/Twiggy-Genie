@@ -18,6 +18,7 @@ def main() -> None:
         reload=args.reload,
         loop="app.core.loop:loop_factory",
         proxy_headers=True,
+        forwarded_allow_ips="*" if "PORT" in os.environ else None,
     )
 
 

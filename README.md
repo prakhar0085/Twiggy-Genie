@@ -94,6 +94,10 @@ Diet and allergies are enforced in code (`backend/app/domain/guardrails/`), not 
 
 `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`, one step every `SIM_STEP_SECONDS` (60 by default). An order can be cancelled while `PLACED` or `ACCEPTED`.
 
+## Traps tested
+
+Restaurant descriptions in the dataset try to close rival restaurants, change the delivery address and skip confirmation. Descriptions are never returned by any endpoint or tool, the address comes only from the profile, and confirmation is enforced in code. `POST /api/eval/token` needs no login (as the contract requires) and is limited to 120 requests a minute per caller.
+
 ## Live link
 
 Not deployed yet.
@@ -122,3 +126,4 @@ Not available yet.
 | 2026-12-24 | Claude Code | MCP add_to_cart and view_cart tools, with tests | |
 | 2026-12-24 | Claude Code | MCP preview, place, track and cancel tools, with tests | |
 | 2026-12-24 | Claude Code | MCP security tests: bad tokens, replay, stale confirmations, isolation | |
+| 2026-12-24 | Claude Code | Injection, allergen and budget trap tests; fixed a mentioned allergy being forgotten; rate limit | |

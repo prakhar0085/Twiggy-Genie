@@ -93,7 +93,11 @@ async def add_to_cart(
     await db.flush()
     lines = await cart_lines(db, cart)
     if not lines:
-        cart.restaurant_id, cart.constraints = None, {}
+        cart.restaurant_id = None
+        # A mentioned allergy stays until an order is placed or the cart is cleared,
+        # so removing a dish and adding another cannot forget it. A spending limit
+        # belongs to the dishes just removed.
+        cart.constraints = cart.constraints | {"max_total": None}
     elif request.quantity:
         # Keep what the user said, so later calls and the order preview obey it too.
         max_total = tightest(cart.constraints.get("max_total"), request.max_total)

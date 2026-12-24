@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     enforce_open_hours: bool = False
     confirmation_ttl_seconds: int = 600
     sim_step_seconds: int = 60
+    eval_tokens_per_minute: int = 120  # per caller
 
     @property
     def sqlalchemy_url(self) -> str | None:

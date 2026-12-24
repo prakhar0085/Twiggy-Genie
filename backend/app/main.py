@@ -11,6 +11,7 @@ from mcp.server.auth.provider import TokenVerifier
 from app.api.routes import auth, cart, catalog, eval, health, orders, profile, tokens
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError
+from app.core.rate_limit import RateLimiter
 from app.db.session import Database
 from app.jobs.order_simulator import OrderSimulator
 from app.mcp_server.auth import DatabaseTokenVerifier
@@ -50,6 +51,8 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
     app.state.settings = settings
     app.state.database = database
     app.state.simulator = simulator
+    per_minute = settings.eval_tokens_per_minute
+    app.state.eval_limiters = (RateLimiter(per_minute), RateLimiter(per_minute * 5))
     app.add_exception_handler(DomainError, domain_error)
     app.add_exception_handler(RequestValidationError, invalid_request)
     for router in (
