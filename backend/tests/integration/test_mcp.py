@@ -61,10 +61,11 @@ def test_rejects_unknown_host(url: str) -> None:
 
 
 @pytest.mark.parametrize("mode", ["auto", "legacy"])  # current and 2025-era protocol
-async def test_client_lists_and_calls_a_tool(url: str, mode: str) -> None:
+async def test_client_lists_the_tools(url: str, mode: str) -> None:
     async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {TOKEN}"}) as http:
         async with Client(streamable_http_client(url, http_client=http), mode=mode) as client:
-            tools = await client.list_tools()
-            result = await client.call_tool("whoami", {})
-    assert [t.name for t in tools.tools] == ["whoami"]
-    assert result.structured_content == {"user_id": "test-user"}
+            tools = (await client.list_tools()).tools
+    assert {t.name for t in tools} == {"search_restaurants", "get_menu"}
+    assert all(t.output_schema and t.input_schema for t in tools)
+    # Identity comes from the token: no tool lets the caller name a user.
+    assert not any("user_id" in t.input_schema.get("properties", {}) for t in tools)

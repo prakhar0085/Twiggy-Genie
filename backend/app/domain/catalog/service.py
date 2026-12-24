@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.core.errors import DomainError
-from app.db.models import Dish, Profile, Restaurant
+from app.db.models import Cart, Dish, Profile, Restaurant
 from app.domain.catalog.eta import distance_km, travel_minutes
 from app.domain.catalog.hours import accepts_orders
 from app.domain.guardrails.rules import Restrictions
@@ -65,6 +65,12 @@ def _restaurant_info(restaurant: Restaurant, *, enforce_hours: bool) -> dict:
     }
 
 
+async def _cart_allergens(db: AsyncSession, profile: Profile) -> list[str]:
+    """Allergies stated during the current order, saved on the cart."""
+    constraints = await db.scalar(select(Cart.constraints).where(Cart.user_id == profile.user_id))
+    return (constraints or {}).get("exclude_allergens", [])
+
+
 async def search(
     db: AsyncSession, profile: Profile, filters: SearchFilters, *, enforce_hours: bool
 ) -> SearchResult:
@@ -97,7 +103,12 @@ async def search(
     if filters.max_spice is not None:
         query = query.where(Dish.spice_level <= filters.max_spice)
 
-    restrictions = Restrictions.build(profile.diet, profile.allergens, filters.exclude_allergens)
+    restrictions = Restrictions.build(
+        profile.diet,
+        profile.allergens,
+        filters.exclude_allergens,
+        await _cart_allergens(db, profile),
+    )
     grouped: dict[str, tuple[Restaurant, list[DishInfo]]] = {}
     for dish, restaurant in (await db.execute(query)).all():
         if not restrictions.allows(dish):
@@ -150,7 +161,9 @@ async def menu(
     dishes = await db.scalars(
         select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id)
     )
-    restrictions = Restrictions.build(profile.diet, profile.allergens)
+    restrictions = Restrictions.build(
+        profile.diet, profile.allergens, await _cart_allergens(db, profile)
+    )
     everything = dishes.all()
     safe = [dish for dish in everything if restrictions.allows(dish)]
     return Menu(

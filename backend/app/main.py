@@ -32,7 +32,7 @@ async def invalid_request(request: Request, error: RequestValidationError) -> Re
 def create_app(settings: Settings | None = None, verifier: TokenVerifier | None = None) -> FastAPI:
     settings = settings or get_settings()
     database = Database(settings)
-    mcp_server = build_mcp_server()
+    mcp_server = build_mcp_server(database, settings)
     simulator = OrderSimulator(database, settings.sim_step_seconds)
 
     @contextlib.asynccontextmanager

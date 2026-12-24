@@ -23,11 +23,12 @@ def profile_of(server: str, token: str) -> dict:
     return httpx2.get(f"{server}/api/me/profile", headers=bearer(token), timeout=30).json()
 
 
-async def whoami(server: str, token: str) -> str:
+async def menu_over_mcp(server: str, token: str) -> dict:
     async with httpx2.AsyncClient(headers=bearer(token), timeout=30) as http:
         async with Client(streamable_http_client(f"{server}/mcp", http_client=http)) as client:
-            result = await client.call_tool("whoami", {})
-    return result.structured_content["user_id"]
+            result = await client.call_tool("get_menu", {"restaurant_id": "R001"})
+    assert not result.is_error, result.content
+    return result.structured_content
 
 
 def test_creates_the_profile_from_the_request(db_server: str) -> None:
@@ -46,11 +47,12 @@ def test_accepts_every_diet_and_optional_fields(db_server: str, diet: str) -> No
     new_token(db_server, {"diet": diet, "city": "Mumbai"})
 
 
+@pytest.mark.usefixtures("catalog")
 async def test_each_call_is_a_fresh_user_that_works_on_mcp(db_server: str) -> None:
     first, second = new_token(db_server), new_token(db_server)
-    ids = [await whoami(db_server, first), await whoami(db_server, second)]
-    assert ids[0] != ids[1]
-    assert ids[0] == profile_of(db_server, first)["id"]
+    assert profile_of(db_server, first)["id"] != profile_of(db_server, second)["id"]
+    for token in (first, second):
+        assert (await menu_over_mcp(db_server, token))["delivers_to_you"]
 
 
 @pytest.mark.parametrize(
