@@ -10,7 +10,7 @@ from starlette.routing import Route
 from app.core.config import Settings
 from app.db.session import Database
 from app.mcp_server.auth import require_bearer
-from app.mcp_server.tools import catalog
+from app.mcp_server.tools import cart, catalog
 
 MCP_PATH = "/mcp"
 
@@ -24,6 +24,7 @@ INSTRUCTIONS = (
 def build_mcp_server(database: Database, settings: Settings) -> MCPServer:
     server = MCPServer("Twiggy", instructions=INSTRUCTIONS)
     catalog.register(server, database, settings)
+    cart.register(server, database, settings)
     return server
 
 
