@@ -1,5 +1,6 @@
 """Application settings, read from the environment and the repo-root .env file."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -18,12 +19,21 @@ class Settings(BaseSettings):
 
     database_url: SecretStr | None = None
     db_schema: str | None = None  # tests run in a throwaway schema
+    llm_provider: str = "groq"
+    llm_model: str = ""
+    groq_api_key: SecretStr | None = None
+    genie_mcp_url: str = ""  # defaults to this server's own /mcp
+
     session_days: int = 7
     token_days: int = 30  # MCP and eval tokens
     enforce_open_hours: bool = False
     confirmation_ttl_seconds: int = 600
     sim_step_seconds: int = 60
     eval_tokens_per_minute: int = 120  # per caller
+
+    @property
+    def mcp_url(self) -> str:
+        return self.genie_mcp_url or f"http://127.0.0.1:{os.environ.get('PORT', '8000')}/mcp"
 
     @property
     def sqlalchemy_url(self) -> str | None:

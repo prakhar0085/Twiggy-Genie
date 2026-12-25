@@ -47,7 +47,7 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> User:
     return user
 
 
-async def issue_token(db: AsyncSession, user_id: uuid.UUID, kind: str, days: int) -> str:
+async def issue_token(db: AsyncSession, user_id: uuid.UUID, kind: str, days: float) -> str:
     token = new_token()
     expires = datetime.now(UTC) + timedelta(days=days)
     db.add(Token(token_hash=hash_token(token), user_id=user_id, kind=kind, expires_at=expires))

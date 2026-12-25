@@ -34,7 +34,9 @@ def build_mcp_server(
 
 def transport_security(settings: Settings) -> TransportSecuritySettings:
     """Allow only our own host names (DNS-rebinding protection)."""
-    hosts = [h.strip() for h in settings.allowed_hosts.split(",") if h.strip()]
+    configured = [h.strip() for h in settings.allowed_hosts.split(",") if h.strip()]
+    # Genie reaches /mcp from inside the server.
+    hosts = dict.fromkeys([*configured, "127.0.0.1", "localhost"])
     public = urlsplit(settings.public_url)
     return TransportSecuritySettings(
         allowed_hosts=[entry for host in hosts for entry in (host, f"{host}:*")],
