@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     confirmation_ttl_seconds: int = 600
     sim_step_seconds: int = 60
     eval_tokens_per_minute: int = 120  # per caller
+    chat_messages_per_minute: int = 15  # per user
+    chat_messages_per_hour: int = 300  # everyone together
 
     @property
     def mcp_url(self) -> str:

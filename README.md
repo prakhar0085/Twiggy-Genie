@@ -17,7 +17,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
 | M2 Commerce API | In progress: data, search, menus and ETA done; Done in the API: search, menus, cart, preview, order, tracking and cancel |
 | M3 MCP server | All 8 tools built; checked with MCP Inspector and mcp-remote, not yet inside Claude Desktop or Cursor |
-| M4 Genie agent | In progress: agent, preview and confirmation done; chat API and pages still to build |
+| M4 Genie agent | In progress: agent, confirmation and streaming chat API done; pages still to build |
 | M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
 | M6 Evals | Not started |
 
@@ -203,3 +203,4 @@ Not available yet.
 | 2026-12-25 | Claude Code | Fixed Genie swapping a dish without asking, found in a live Groq run | |
 | 2026-12-25 | Claude Code | Automatic fallback between Groq, Gemini and Claude models, with tests | |
 | 2026-12-25 | Claude Code | Confirmation gate, clarifying question and spending-limit approval, with tests | |
+| 2026-12-25 | Claude Code | Streaming chat API with saved conversations and tool trace, with tests | |

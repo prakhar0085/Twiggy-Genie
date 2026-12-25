@@ -14,7 +14,13 @@ from typing import Any
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from langchain.mcp import MCPAdapter
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    BaseMessage,
+    HumanMessage,
+    ToolMessage,
+)
 from langchain_core.tools import BaseTool
 from langgraph.errors import GraphRecursionError
 
@@ -26,6 +32,7 @@ from app.domain.cart import service as carts
 from app.domain.checkout.service import HIGH_VALUE_LIMIT
 from app.genie import replies
 from app.genie.conversation import Blocked, Conversation, Pending, compact
+from app.genie.events import Emit, ToolTrace, ignore, text_of
 from app.genie.graph import ASK_USER_CODES, MAX_TOOL_ROUNDS, build_graph
 from app.genie.prompts import context_message
 from app.genie.understand import is_bare_reference, is_yes, read_constraints
@@ -50,7 +57,10 @@ class Genie:
     def __init__(self, database: Database, model: Any, mcp_url: str) -> None:
         self._database, self._model, self._mcp_url = database, model, mcp_url
 
-    async def reply(self, user_id: uuid.UUID, conversation: Conversation, text: str) -> Turn:
+    async def reply(
+        self, user_id: uuid.UUID, conversation: Conversation, text: str, emit: Emit = ignore
+    ) -> Turn:
+        trace = ToolTrace(emit)
         approval = is_yes(text)
         pending = conversation.pending if approval else None
         blocked = conversation.blocked if approval else None
@@ -72,10 +82,10 @@ class Genie:
 
         async with self._tools(user_id) as tools:
             if pending:
-                return await self._confirm(tools, conversation, pending, text)
+                return await self._confirm(tools, trace, conversation, pending, text)
             if blocked:
-                return await self._approved_change(tools, conversation, blocked, text)
-            return await self._agent(tools, conversation, context, text)
+                return await self._approved_change(tools, trace, conversation, blocked, text)
+            return await self._agent(tools, trace, emit, conversation, context, text)
 
     @contextlib.asynccontextmanager
     async def _tools(self, user_id: uuid.UUID) -> AsyncIterator[Tools]:
@@ -103,13 +113,19 @@ class Genie:
         return Turn(reply, following, messages, **details)
 
     async def _confirm(
-        self, tools: Tools, conversation: Conversation, pending: Pending, text: str
+        self,
+        tools: Tools,
+        trace: ToolTrace,
+        conversation: Conversation,
+        pending: Pending,
+        text: str,
     ) -> Turn:
         if pending.needs_second_yes and not pending.first_yes_given:
             pending.first_yes_given = True
             question = replies.second_yes(pending.total, HIGH_VALUE_LIMIT)
             return self._said(conversation, text, question, pending=pending)
         result = await _call(
+            trace,
             tools["place_order"],
             confirmation_id=pending.confirmation_id,
             acknowledge_high_value=pending.needs_second_yes,
@@ -120,21 +136,26 @@ class Genie:
         return self._said(conversation, text, replies.placed(order), order=order)
 
     async def _approved_change(
-        self, tools: Tools, conversation: Conversation, blocked: Blocked, text: str
+        self,
+        tools: Tools,
+        trace: ToolTrace,
+        conversation: Conversation,
+        blocked: Blocked,
+        text: str,
     ) -> Turn:
         """Repeat the refused change now that the user has allowed it."""
         arguments = {k: v for k, v in blocked.arguments.items() if k != "max_total"}
         if blocked.code == "DIFFERENT_RESTAURANT":
             arguments["replace_cart"] = True
-        result = await _call(tools["add_to_cart"], **arguments)
+        result = await _call(trace, tools["add_to_cart"], **arguments)
         if result.status == "error":
             return self._said(conversation, text, _reason(result))
-        return await self._with_preview(tools, conversation, text, "Done.")
+        return await self._with_preview(tools, trace, conversation, text, "Done.")
 
     async def _with_preview(
-        self, tools: Tools, conversation: Conversation, text: str, lead: str
+        self, tools: Tools, trace: ToolTrace, conversation: Conversation, text: str, lead: str
     ) -> Turn:
-        result = await _call(tools["preview_order"])
+        result = await _call(trace, tools["preview_order"])
         if result.status == "error":
             return self._said(conversation, text, f"{lead}\n\n{_reason(result)}".strip())
         preview = result.artifact["structured_content"]
@@ -145,15 +166,18 @@ class Genie:
         return self._said(conversation, text, reply, pending=pending, preview=preview)
 
     async def _agent(
-        self, tools: Tools, conversation: Conversation, context: str, text: str
+        self,
+        tools: Tools,
+        trace: ToolTrace,
+        emit: Emit,
+        conversation: Conversation,
+        context: str,
+        text: str,
     ) -> Turn:
         before = [*conversation.history, HumanMessage(text)]
         graph = build_graph(self._model, list(tools.values()))
         try:
-            state = await graph.ainvoke(
-                {"messages": before, "context": context},
-                {"recursion_limit": 2 * MAX_TOOL_ROUNDS + 1},
-            )
+            state = await _stream(graph, {"messages": before, "context": context}, trace, emit)
         except GraphRecursionError:
             return self._said(conversation, text, GAVE_UP)
         new = state["messages"][len(before) :]
@@ -171,34 +195,55 @@ class Genie:
             r.name in ("add_to_cart", "preview_order") and r.status != "error" for r in results
         ):
             # Whatever the model wrote, the user approves what the database holds.
-            turn = await self._with_preview(tools, conversation, text, "")
+            turn = await self._with_preview(tools, trace, conversation, text, "")
         else:
             turn = self._said(conversation, text, state["messages"][-1].text)
 
         # Keep the tool calls too, so "the second one" still has ids to refer to.
         history = [*before, *new]
-        if not isinstance(history[-1], AIMessage) or history[-1].text != turn.reply:
-            history.append(AIMessage(turn.reply))
+        last = history[-1]
+        # Where code wrote the reply, the model's own closing words were never shown.
+        if isinstance(last, AIMessage) and not last.tool_calls:
+            history.pop()
+        history.append(AIMessage(turn.reply))
         turn.conversation.history = compact(history)
         turn.messages = history[len(before) - 1 :]
         return turn
 
 
-async def _call(tool: BaseTool, **arguments: Any) -> ToolMessage:
+async def _stream(graph: Any, inputs: dict, trace: ToolTrace, emit: Emit) -> dict:
+    """Run the graph, reporting tool calls and words as they arrive."""
+    state = inputs
+    modes = ["values", "updates", "messages"]
+    config = {"recursion_limit": 2 * MAX_TOOL_ROUNDS + 1}
+    async for mode, chunk in graph.astream(inputs, config, stream_mode=modes):
+        if mode == "values":
+            state = chunk
+        elif mode == "messages":
+            message, origin = chunk
+            if isinstance(message, AIMessageChunk) and origin.get("langgraph_node") == "agent":
+                if words := str(message.text):
+                    emit("token", {"text": words})
+        else:
+            for message in (chunk.get("agent") or {}).get("messages", []):
+                for call in message.tool_calls:
+                    trace.start(call["id"], call["name"], call["args"])
+            for message in (chunk.get("tools") or {}).get("messages", []):
+                trace.end(message)
+    return state
+
+
+async def _call(trace: ToolTrace, tool: BaseTool, **arguments: Any) -> ToolMessage:
     call = {"name": tool.name, "args": arguments, "id": uuid.uuid4().hex, "type": "tool_call"}
-    return await tool.ainvoke(call)
-
-
-def _text(message: ToolMessage) -> str:
-    content = message.content
-    if isinstance(content, str):
-        return content
-    return " ".join(block.get("text", "") for block in content if isinstance(block, dict))
+    trace.start(call["id"], tool.name, arguments)
+    result = await tool.ainvoke(call)
+    trace.end(result)
+    return result
 
 
 def _reason(message: ToolMessage) -> str:
     """The plain sentence from "Error executing tool x: CODE: sentence"."""
-    found = re.search(r"[A-Z_]{4,}: (.*)", _text(message), re.DOTALL)
+    found = re.search(r"[A-Z_]{4,}: (.*)", text_of(message), re.DOTALL)
     return found.group(1) if found else "Something went wrong."
 
 
@@ -207,7 +252,7 @@ def _needs_the_user(results: list[ToolMessage]) -> ToolMessage | None:
         (
             r
             for r in results
-            if r.status == "error" and any(code in _text(r) for code in ASK_USER_CODES)
+            if r.status == "error" and any(code in text_of(r) for code in ASK_USER_CODES)
         ),
         None,
     )
@@ -221,7 +266,7 @@ def _blocked(messages: list[BaseMessage], refusal: ToolMessage) -> Blocked:
         for call in m.tool_calls
         if call["id"] == refusal.tool_call_id
     )
-    text = _text(refusal)
+    text = text_of(refusal)
     code = next(code for code in ASK_USER_CODES if code in text)
     total = re.search(r"would cost ₹(\d+)", text)
     return Blocked(code, arguments, int(total.group(1)) if total else None)
