@@ -153,9 +153,15 @@ class Genie:
         return await self._with_preview(tools, trace, conversation, text, "Done.")
 
     async def _with_preview(
-        self, tools: Tools, trace: ToolTrace, conversation: Conversation, text: str, lead: str
+        self,
+        tools: Tools,
+        trace: ToolTrace,
+        conversation: Conversation,
+        text: str,
+        lead: str,
+        made: ToolMessage | None = None,  # a preview the model just made itself
     ) -> Turn:
-        result = await _call(trace, tools["preview_order"])
+        result = made or await _call(trace, tools["preview_order"])
         if result.status == "error":
             return self._said(conversation, text, f"{lead}\n\n{_reason(result)}".strip())
         preview = result.artifact["structured_content"]
@@ -191,11 +197,12 @@ class Genie:
                 else replies.OTHER_RESTAURANT
             )
             turn = self._said(conversation, text, question, blocked=blocked)
-        elif any(
-            r.name in ("add_to_cart", "preview_order") and r.status != "error" for r in results
-        ):
+        elif changes := [
+            r for r in results if r.name in ("add_to_cart", "preview_order") and r.status != "error"
+        ]:
             # Whatever the model wrote, the user approves what the database holds.
-            turn = await self._with_preview(tools, trace, conversation, text, "")
+            made = changes[-1] if changes[-1].name == "preview_order" else None
+            turn = await self._with_preview(tools, trace, conversation, text, "", made)
         else:
             turn = self._said(conversation, text, state["messages"][-1].text)
 

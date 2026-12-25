@@ -1,8 +1,9 @@
 """The chat with Genie, streamed as server-sent events.
 
 Events: conversation, tool_start, tool_end, token, preview, order, reply, cart,
-error, done. "token" is a draft as the model writes; "reply" is the final answer
-and replaces it.
+error, done. "token" is a draft as the model writes; "reply" is the final answer, says
+whether a yes is awaited,
+and replaces the draft.
 """
 
 import asyncio
@@ -76,7 +77,8 @@ async def chat(body: ChatRequest, request: Request, user: CurrentUser, db: Db) -
                 emit("preview", turn.preview)
             if turn.order:
                 emit("order", turn.order)
-            emit("reply", {"text": turn.reply})
+            awaiting = bool(turn.conversation.pending or turn.conversation.blocked)
+            emit("reply", {"text": turn.reply, "awaiting_yes": awaiting})
             emit("cart", cart.model_dump())
         except DomainError as error:
             emit("error", {"code": error.code, "message": error.message})

@@ -23,7 +23,7 @@ export default function Layout({ children }) {
           </Link>
           {user ? (
             <>
-              <NavLink to="/" end className={link}>Home</NavLink>
+              <NavLink to="/" end className={link}>Chat</NavLink>
               <NavLink to="/profile" className={link}>Profile</NavLink>
               <button type="button" onClick={signOut} className="text-gray-700 hover:text-orange-700">
                 Log out

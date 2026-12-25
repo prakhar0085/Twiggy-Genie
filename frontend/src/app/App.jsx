@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import Layout from '../components/Layout.jsx'
 import LoginPage from '../features/auth/LoginPage.jsx'
 import SignupPage from '../features/auth/SignupPage.jsx'
-import HomePage from '../features/home/HomePage.jsx'
+import ChatPage from '../features/chat/ChatPage.jsx'
 import ProfilePage from '../features/profile/ProfilePage.jsx'
 import { AuthProvider, useAuth } from './auth.jsx'
 
@@ -21,7 +21,7 @@ export default function App() {
       <AuthProvider>
         <Layout>
           <Routes>
-            <Route path="/" element={<Private><HomePage /></Private>} />
+            <Route path="/" element={<Private><ChatPage /></Private>} />
             <Route path="/profile" element={<Private><ProfilePage /></Private>} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />

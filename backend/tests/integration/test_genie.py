@@ -218,3 +218,12 @@ def test_a_cart_changed_elsewhere_is_not_ordered(session: Session) -> None:
     session.http.post("/api/cart/items", json={"dish_id": PLAIN["id"]}).raise_for_status()
     refused = session.say(silent(), "yes", after=shown)
     assert "could not place" in refused.reply and orders(session) == []
+
+
+def test_a_preview_the_model_made_is_not_repeated(session: Session) -> None:
+    model = ScriptedModel(
+        wants("add_to_cart", dish_id=PLAIN["id"]), wants("preview_order"), AIMessage("Here.")
+    )
+    turn = session.say(model, "one of those")
+    assert [m.name for m in tool_results(turn)] == ["add_to_cart", "preview_order"]
+    assert turn.preview["total"] == PLAIN["price"] and turn.conversation.pending

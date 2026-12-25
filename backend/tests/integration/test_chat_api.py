@@ -72,9 +72,11 @@ def test_order_through_the_stream(chat_server) -> None:
         assert first["tools"][-1][1]["summary"] == f"total ₹{PLAIN['price']}"
         assert first["preview"]["total"] == first["cart"]["total"] == PLAIN["price"]
 
+        assert first["reply"]["awaiting_yes"] is True
         conversation_id = first["conversation"]["id"]
         second = say(client, "yes", conversation_id)  # the preview was remembered
         assert second["order"]["status"] == "PLACED" and second["cart"]["items"] == []
+        assert second["reply"]["awaiting_yes"] is False
 
         said = client.get(f"/api/chat/{conversation_id}").json()
         assert [m["role"] for m in said] == ["user", "assistant", "user", "assistant"]
