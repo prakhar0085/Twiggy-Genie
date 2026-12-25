@@ -197,3 +197,4 @@ Not available yet.
 | 2026-12-24 | Claude Code | MCP client setup instructions; checked the mcp-remote bridge | |
 | 2026-12-25 | Claude Code | Genie agent loop (LangGraph and Groq) with tests | |
 | 2026-12-25 | Claude Code | Fixed Genie swapping a dish without asking, found in a live Groq run | |
+| 2026-12-25 | Claude Code | Automatic fallback between Groq, Gemini and Claude models, with tests | |

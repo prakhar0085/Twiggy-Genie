@@ -19,9 +19,14 @@ class Settings(BaseSettings):
 
     database_url: SecretStr | None = None
     db_schema: str | None = None  # tests run in a throwaway schema
-    llm_provider: str = "groq"
-    llm_model: str = ""
+    # Tried in this order: free tiers first, the paid model last.
+    llm_models: str = (
+        "groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b,groq:qwen/qwen3.8-27b,"
+        "gemini:gemini-3.1-flash-lite,anthropic:claude-haiku-5-5"
+    )
     groq_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    anthropic_api_key: SecretStr | None = None
     genie_mcp_url: str = ""  # defaults to this server's own /mcp
 
     session_days: int = 7

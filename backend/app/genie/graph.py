@@ -2,7 +2,13 @@
 
 from typing import Any
 
-from langchain_core.messages import BaseMessage, SystemMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.tools import BaseTool
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -31,6 +37,18 @@ def _must_ask_user(messages: list[BaseMessage]) -> bool:
     return False
 
 
+def _conversation_only(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """What was said, without tool calls: valid for every provider with no tools bound."""
+    said = [
+        m if isinstance(m, HumanMessage) else AIMessage(str(m.text))
+        for m in messages
+        if isinstance(m, HumanMessage) or (isinstance(m, AIMessage) and str(m.text))
+    ]
+    while said and isinstance(said[-1], AIMessage):
+        said.pop()
+    return said
+
+
 def build_graph(model: Any, tools: list[BaseTool]):
     allowed = [tool for tool in tools if tool.name not in WITHHELD_TOOLS]
     bound = model.bind_tools(allowed)
@@ -40,8 +58,9 @@ def build_graph(model: Any, tools: list[BaseTool]):
         history = state["messages"]
         if _must_ask_user(history):
             # No tools for this reply: it can only explain and ask.
-            system = SystemMessage(f"{system.content}\n\n{ASK_NOW}")
-            return {"messages": [await model.ainvoke([system, *history])]}
+            refusal = str(history[-1].content)
+            system = SystemMessage(f"{system.content}\n\n{ASK_NOW}\nRefused: {refusal}")
+            return {"messages": [await model.ainvoke([system, *_conversation_only(history)])]}
         return {"messages": [await bound.ainvoke([system, *history])]}
 
     graph = StateGraph(GenieState)
