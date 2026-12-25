@@ -1,21 +1,34 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
-import { getHealth } from '../api/client.js'
+import Layout from '../components/Layout.jsx'
+import LoginPage from '../features/auth/LoginPage.jsx'
+import SignupPage from '../features/auth/SignupPage.jsx'
+import HomePage from '../features/home/HomePage.jsx'
+import ProfilePage from '../features/profile/ProfilePage.jsx'
+import { AuthProvider, useAuth } from './auth.jsx'
+
+function Private({ children }) {
+  const { user, loading, problem } = useAuth()
+  const location = useLocation()
+  if (loading) return <p className="p-8 text-gray-500">Loading...</p>
+  if (problem) return <p className="p-8 text-red-700">{problem}</p>
+  return user ? children : <Navigate to="/login" replace state={{ from: location.pathname }} />
+}
 
 export default function App() {
-  const [status, setStatus] = useState('checking...')
-
-  useEffect(() => {
-    getHealth()
-      .then((health) => setStatus(health.status))
-      .catch(() => setStatus('unreachable'))
-  }, [])
-
   return (
-    <main className="mx-auto max-w-xl p-8">
-      <h1 className="text-3xl font-bold">Twiggy Genie</h1>
-      <p className="mt-2 text-gray-600">Order food by asking for it.</p>
-      <p className="mt-6">Backend: {status}</p>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Layout>
+          <Routes>
+            <Route path="/" element={<Private><HomePage /></Private>} />
+            <Route path="/profile" element={<Private><ProfilePage /></Private>} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Layout>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
