@@ -17,7 +17,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | M1 Auth and profile | API done (signup, login, profile, tokens); web pages still to build |
 | M2 Commerce API | In progress: data, search, menus and ETA done; Done in the API: search, menus, cart, preview, order, tracking and cancel |
 | M3 MCP server | All 8 tools built; checked with MCP Inspector and mcp-remote, not yet inside Claude Desktop or Cursor |
-| M4 Genie agent | In progress: agent loop over `/mcp`; confirmation gate, chat API and pages still to build |
+| M4 Genie agent | In progress: agent, preview and confirmation done; chat API and pages still to build |
 | M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
 | M6 Evals | Not started |
 
@@ -165,6 +165,10 @@ Diet and allergies are enforced in code (`backend/app/domain/guardrails/`), not 
 
 Restaurant descriptions in the dataset try to close rival restaurants, change the delivery address and skip confirmation. Descriptions are never returned by any endpoint or tool, the address comes only from the profile, and confirmation is enforced in code. `POST /api/eval/token` needs no login (as the contract requires) and is limited to 120 requests a minute per caller.
 
+## How Genie decides to ask or act
+
+It acts when a message names a dish, cuisine, meal or constraint. It asks one question when nothing narrows the choice, or when a reference such as "make it two" has nothing to refer to. Whatever the model writes, code shows the preview from the database and takes the answer: only a plain "yes" to the latest preview places an order, orders above ₹2,000 need two, and going over a stated limit needs its own "yes".
+
 ## Live link
 
 Not deployed yet.
@@ -198,3 +202,4 @@ Not available yet.
 | 2026-12-25 | Claude Code | Genie agent loop (LangGraph and Groq) with tests | |
 | 2026-12-25 | Claude Code | Fixed Genie swapping a dish without asking, found in a live Groq run | |
 | 2026-12-25 | Claude Code | Automatic fallback between Groq, Gemini and Claude models, with tests | |
+| 2026-12-25 | Claude Code | Confirmation gate, clarifying question and spending-limit approval, with tests | |

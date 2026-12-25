@@ -11,6 +11,7 @@ import httpx2
 from app.core.config import get_settings
 from app.core.loop import loop_factory
 from app.db.session import Database
+from app.genie.conversation import Conversation
 from app.genie.llm import build_model
 from app.genie.service import Genie
 
@@ -27,14 +28,14 @@ async def main() -> None:
     database = Database(settings)
     genie = Genie(database, build_model(settings), settings.mcp_url)
     print(f"Test user: {PROFILE}. Empty line to quit.")
-    history = []
+    conversation = Conversation()
     try:
         while text := input("\nYou: ").strip():
-            turn = await genie.reply(uuid.UUID(me["id"]), history, text)
-            for message in turn.messages[len(history) :]:
+            turn = await genie.reply(uuid.UUID(me["id"]), conversation, text)
+            for message in turn.messages:
                 for call in getattr(message, "tool_calls", []):
                     print(f"  [tool] {call['name']} {call['args']}")
-            history = turn.messages
+            conversation = turn.conversation
             print(f"Genie: {turn.reply}")
     finally:
         await database.dispose()

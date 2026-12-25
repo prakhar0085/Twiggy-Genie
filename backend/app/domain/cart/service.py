@@ -116,6 +116,28 @@ async def add_to_cart(
     return await describe(db, user, cart)
 
 
+async def set_constraints(
+    db: AsyncSession, user: User, *, max_total: int | None, allergens: list[str]
+) -> None:
+    """Record what the user said themselves.
+
+    Unlike a tool argument, their own newest spending limit replaces the old one, up
+    or down. Allergies are only ever added.
+    """
+    if max_total is None and not allergens:
+        return
+    cart = await lock_cart(db, user.id)
+    stated = set(cart.constraints.get("exclude_allergens", [])) | set(allergens)
+    updated = {
+        "exclude_allergens": sorted(stated - set(user.profile.allergens)),
+        "max_total": max_total or cart.constraints.get("max_total"),
+    }
+    if updated != cart.constraints:
+        cart.constraints = updated
+        cart.version += 1  # an earlier preview was made under other rules
+    await db.commit()
+
+
 async def view_cart(db: AsyncSession, user: User) -> CartView:
     cart = await db.scalar(select(Cart).where(Cart.user_id == user.id))
     if cart is None:

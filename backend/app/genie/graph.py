@@ -1,5 +1,6 @@
 """The agent loop: the model picks a tool, the tool runs, the model reads the result."""
 
+import re
 from typing import Any
 
 from langchain_core.messages import (
@@ -10,10 +11,10 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_core.tools import BaseTool
-from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from app.genie.prompts import ASK_NOW, SYSTEM_PROMPT
+from app.genie.prompts import SYSTEM_PROMPT
 
 # Never given to the model. Code places orders, after the user's own yes.
 WITHHELD_TOOLS = frozenset({"place_order"})
@@ -27,7 +28,7 @@ class GenieState(MessagesState):
     context: str
 
 
-def _must_ask_user(messages: list[BaseMessage]) -> bool:
+def must_ask_user(messages: list[BaseMessage]) -> bool:
     """Whether a tool just refused something that needs the user's decision."""
     for message in reversed(messages):
         if not isinstance(message, ToolMessage):
@@ -37,16 +38,17 @@ def _must_ask_user(messages: list[BaseMessage]) -> bool:
     return False
 
 
-def _conversation_only(messages: list[BaseMessage]) -> list[BaseMessage]:
-    """What was said, without tool calls: valid for every provider with no tools bound."""
-    said = [
-        m if isinstance(m, HumanMessage) else AIMessage(str(m.text))
-        for m in messages
-        if isinstance(m, HumanMessage) or (isinstance(m, AIMessage) and str(m.text))
-    ]
-    while said and isinstance(said[-1], AIMessage):
-        said.pop()
-    return said
+def drop_invented_limits(reply: AIMessage, messages: list[BaseMessage]) -> AIMessage:
+    """Remove a max_total the user never typed, such as one copied from their usual budget.
+
+    It would be enforced as a hard limit and reported to them as one they gave.
+    """
+    typed = " ".join(str(m.content) for m in messages if isinstance(m, HumanMessage))
+    numbers = set(re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d)", "", typed)))
+    for call in reply.tool_calls:
+        if "max_total" in call["args"] and str(call["args"]["max_total"]) not in numbers:
+            del call["args"]["max_total"]
+    return reply
 
 
 def build_graph(model: Any, tools: list[BaseTool]):
@@ -55,18 +57,17 @@ def build_graph(model: Any, tools: list[BaseTool]):
 
     async def agent(state: GenieState) -> dict:
         system = SystemMessage(f"{SYSTEM_PROMPT}\n\n{state['context']}")
-        history = state["messages"]
-        if _must_ask_user(history):
-            # No tools for this reply: it can only explain and ask.
-            refusal = str(history[-1].content)
-            system = SystemMessage(f"{system.content}\n\n{ASK_NOW}\nRefused: {refusal}")
-            return {"messages": [await model.ainvoke([system, *_conversation_only(history)])]}
-        return {"messages": [await bound.ainvoke([system, *history])]}
+        reply = await bound.ainvoke([system, *state["messages"]])
+        return {"messages": [drop_invented_limits(reply, state["messages"])]}
+
+    def after_tools(state: GenieState) -> str:
+        # Stop here: only the user can decide, and code words the question.
+        return END if must_ask_user(state["messages"]) else "agent"
 
     graph = StateGraph(GenieState)
     graph.add_node("agent", agent)
     graph.add_node("tools", ToolNode(allowed))
     graph.add_edge(START, "agent")
     graph.add_conditional_edges("agent", tools_condition)
-    graph.add_edge("tools", "agent")
+    graph.add_conditional_edges("tools", after_tools, ["agent", END])
     return graph.compile()

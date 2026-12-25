@@ -12,6 +12,7 @@ from sqlalchemy import Engine, text
 from app.core.config import Settings
 from app.core.loop import loop_factory
 from app.db.session import Database
+from app.genie.conversation import Conversation
 from app.genie.graph import MAX_TOOL_ROUNDS
 from app.genie.service import GAVE_UP, Genie, Turn
 from scripts.seed import load_rows
@@ -58,12 +59,13 @@ class Session:
         self.user_id = uuid.UUID(self.http.get("/api/me/profile").json()["id"])
         self.server, self.schema = server, schema
 
-    def say(self, model: ScriptedModel, message: str, history: list | None = None) -> Turn:
+    def say(self, model: ScriptedModel, message: str, after: Turn | None = None) -> Turn:
         async def run() -> Turn:
             database = Database(Settings(db_schema=self.schema))
             try:
                 genie = Genie(database, model, f"{self.server}/mcp")
-                return await genie.reply(self.user_id, history or [], message)
+                conversation = after.conversation if after else Conversation()
+                return await genie.reply(self.user_id, conversation, message)
             finally:
                 await database.dispose()
 
@@ -82,7 +84,7 @@ def tool_results(turn: Turn) -> list[ToolMessage]:
 def test_tools_run_for_the_signed_in_user(session: Session) -> None:
     model = ScriptedModel(wants("add_to_cart", dish_id=PLAIN["id"]), AIMessage("Added."))
     turn = session.say(model, "add a dosa")
-    assert turn.reply == "Added." and tool_results(turn)[0].status == "success"
+    assert tool_results(turn)[0].status == "success"
     assert session.http.get("/api/cart").json()["items"][0]["dish_id"] == PLAIN["id"]
 
 
@@ -129,16 +131,90 @@ def test_the_token_genie_used_is_revoked(session: Session, db_schema) -> None:
         assert connection.execute(query, {"id": session.user_id}).scalar_one() == 0
 
 
-def test_after_an_over_limit_refusal_the_model_can_only_ask(session: Session) -> None:
-    add = wants("add_to_cart", dish_id=PLAIN["id"], max_total=PLAIN["price"])
-    session.say(ScriptedModel(add, AIMessage("Added.")), "one dosa, within budget")
+def add(quantity: int = 1, **extra: object) -> ScriptedModel:
+    call = wants("add_to_cart", dish_id=PLAIN["id"], quantity=quantity, **extra)
+    return ScriptedModel(call, AIMessage("Added."))
+
+
+def silent() -> ScriptedModel:
+    """A model that fails the test if code consults it."""
+    return ScriptedModel()
+
+
+def orders(session: Session) -> list:
+    return session.http.get("/api/orders").json()
+
+
+def cart_lines(session: Session) -> list[tuple[str, int]]:
+    items = session.http.get("/api/cart").json()["items"]
+    return [(i["dish_id"], i["quantity"]) for i in items]
+
+
+def test_a_preview_is_always_shown_and_one_yes_places_the_order(session: Session) -> None:
+    shown = session.say(add(), "one of those")  # the model never called preview_order
+    assert f"Total ₹{PLAIN['price']}" in shown.reply and 'Reply "yes"' in shown.reply
+    assert shown.preview and orders(session) == []
+    done = session.say(silent(), "Yes please", after=shown)
+    assert done.order and len(orders(session)) == 1
+    session.say(ScriptedModel(AIMessage("Anything else?")), "yes", after=done)
+    assert len(orders(session)) == 1
+
+
+@pytest.mark.parametrize("reply", ["yes but make it two", "how long will it take?", "no"])
+def test_anything_but_a_plain_yes_places_nothing(session: Session, reply: str) -> None:
+    shown = session.say(add(), "one of those")
+    other = session.say(ScriptedModel(AIMessage("Sure.")), reply, after=shown)
+    later = session.say(ScriptedModel(AIMessage("Preview again?")), "yes", after=other)
+    assert orders(session) == [] and later.order is None
+
+
+def test_a_large_order_needs_two_yeses(session: Session) -> None:
+    quantity = 2000 // PLAIN["price"] + 1
+    shown = session.say(add(quantity), "lots of those")
+    first = session.say(silent(), "yes", after=shown)
+    assert "once more" in first.reply and orders(session) == []
+    second = session.say(silent(), "yes", after=first)
+    assert second.order and len(orders(session)) == 1
+
+
+def test_going_over_a_stated_limit_needs_the_users_own_permission(session: Session) -> None:
+    shown = session.say(add(), f"one of those under {PLAIN['price'] + 5}")
+    # A model cannot loosen the limit, however large a number it sends.
     model = ScriptedModel(
-        wants("add_to_cart", dish_id=PLAIN["id"], mode="set", quantity=2),
-        # A model trying to work round the refusal. These calls must not run.
-        AIMessage("That is over your limit. Raise it?"),
+        wants("add_to_cart", dish_id=PLAIN["id"], mode="set", quantity=2, max_total=99999)
     )
-    turn = session.say(model, "make it two")
-    assert turn.reply == "That is over your limit. Raise it?"
-    assert "Do not work around it" in model.seen[-1][0].content
-    cart = session.http.get("/api/cart").json()
-    assert [(i["dish_id"], i["quantity"]) for i in cart["items"]] == [(PLAIN["id"], 1)]
+    asked = session.say(model, "make it two", after=shown)
+    assert f"₹{2 * PLAIN['price']}" in asked.reply and asked.preview is None
+    assert cart_lines(session) == [(PLAIN["id"], 1)]
+    allowed = session.say(silent(), "yes", after=asked)
+    assert cart_lines(session) == [(PLAIN["id"], 2)] and allowed.preview and orders(session) == []
+    assert session.say(silent(), "yes", after=allowed).order
+
+
+def test_make_it_two_with_nothing_to_refer_to_asks_which(session: Session) -> None:
+    turn = session.say(silent(), "make it two")
+    assert turn.reply.endswith("Your cart is empty.") and "?" in turn.reply
+    assert cart_lines(session) == []
+
+
+def test_an_allergy_the_user_types_binds_a_model_that_ignores_it(session: Session) -> None:
+    milk = next(
+        d
+        for d in DISHES
+        if d["restaurant_id"] == "R001"
+        and d["veg_type"] == "veg"
+        and "peanut" not in d["allergens"]
+        and d["allergens"]
+    )
+    term = milk["allergens"][0].replace("_", " ")
+    model = ScriptedModel(wants("add_to_cart", dish_id=milk["id"]), AIMessage("Sorry."))
+    turn = session.say(model, f"add it, I am allergic to {term}")
+    assert "ALLERGEN_CONFLICT" in str(tool_results(turn)[0].content)
+    assert cart_lines(session) == []
+
+
+def test_a_cart_changed_elsewhere_is_not_ordered(session: Session) -> None:
+    shown = session.say(add(), "one of those")
+    session.http.post("/api/cart/items", json={"dish_id": PLAIN["id"]}).raise_for_status()
+    refused = session.say(silent(), "yes", after=shown)
+    assert "could not place" in refused.reply and orders(session) == []
