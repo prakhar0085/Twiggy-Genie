@@ -20,10 +20,52 @@ from app.schemas.catalog import (
 
 DISHES_PER_RESTAURANT = 5
 
+# Words people say that are never part of a dish name.
+_FILLER = {
+    "a",
+    "an",
+    "the",
+    "some",
+    "any",
+    "one",
+    "two",
+    "me",
+    "for",
+    "with",
+    "order",
+    "please",
+    "food",
+    "dish",
+    "dishes",
+    "item",
+    "meal",
+    "lunch",
+    "dinner",
+    "breakfast",
+    "snack",
+    "light",
+    "good",
+    "nice",
+    "tasty",
+    "non",
+    "nonveg",
+    "non-veg",
+}
+_VEG_WORDS = {"veg", "vegetarian", "veggie"}
+_SPICY = 3
 
-def _words(query: str) -> list[str]:
-    """Search words with a plural "s" removed, so "dosas" finds "Masala Dosa"."""
-    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in query.lower().split()]
+
+def _read_query(query: str) -> tuple[list[str], bool, bool]:
+    """(words to match, veg wanted, spicy wanted).
+
+    "veg", "spicy" and the like describe a dish instead of naming it, so requiring them
+    in the name would find nothing. Plural "s" is removed: "dosas" finds "Masala Dosa".
+    """
+    said = query.lower().replace(",", " ").split()
+    veg = bool(_VEG_WORDS & set(said)) and "non" not in said
+    words = [w for w in said if w not in _FILLER | _VEG_WORDS | {"spicy"}]
+    words = [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
+    return words, veg, "spicy" in said
 
 
 def _has(column: InstrumentedAttribute[str], word: str) -> ColumnElement[bool]:
@@ -80,7 +122,11 @@ async def search(
         .join(Restaurant, Dish.restaurant_id == Restaurant.id)
         .where(Restaurant.city == profile.city, Restaurant.is_open)
     )
-    if words := _words(filters.query or ""):
+    words, veg_named, spicy_named = _read_query(filters.query or "")
+    cuisine = (filters.cuisine or "").strip()
+    if cuisine.lower() in _VEG_WORDS:  # a diet, though models often send it as a cuisine
+        cuisine, veg_named = "", True
+    if words:
         # Either a dish search ("chinese noodles": each word in the dish name or cuisine)
         # or a restaurant search (every word in its name). Words are never split between
         # a restaurant name and a dish: "masala dosa" must not match any masala at "Dosa Co".
@@ -90,9 +136,11 @@ async def search(
                 and_(*(_has(Restaurant.name, w) for w in words)),
             )
         )
-    if filters.cuisine:
-        query = query.where(Restaurant.cuisine.ilike(filters.cuisine.strip()))
-    if filters.veg_only:
+    if cuisine:
+        query = query.where(Restaurant.cuisine.ilike(cuisine))
+    if spicy_named:
+        query = query.where(Dish.spice_level >= _SPICY)
+    if filters.veg_only or veg_named:
         query = query.where(Dish.veg_type == "veg")
     if filters.min_rating is not None:
         query = query.where(Restaurant.rating >= filters.min_rating)

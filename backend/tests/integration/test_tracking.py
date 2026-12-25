@@ -1,7 +1,9 @@
 """Tracking, cancelling and the order lifecycle."""
 
+import json
 import time
 
+import httpx2
 import pytest
 from conftest import serve
 from sqlalchemy import Engine
@@ -97,3 +99,32 @@ def test_the_simulator_moves_orders_without_anyone_asking(db_schema) -> None:
             with engine.connect() as connection:
                 status = connection.exec_driver_sql(query, {"id": order_id}).scalar_one()
     assert status == "DELIVERED"
+
+
+def stream_events(client: httpx2.Client) -> list[tuple[str, list]]:
+    response = client.get("/api/orders/stream")
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = []
+    for block in response.text.strip().split("\n\n"):
+        name, data = block.split("\n", 1)
+        events.append((name.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
+    return events
+
+
+def test_the_stream_pushes_each_status_and_then_ends(db_schema) -> None:
+    settings = Settings(db_schema=db_schema[0], sim_step_seconds=1, allowed_hosts="127.0.0.1")
+    with serve(create_app(settings)) as server:
+        owner, other = Customer(server), Customer(server)
+        order_id = order(owner)
+        events = stream_events(owner.http)
+        statuses = [data[0]["status"] for name, data in events if name == "orders"]
+        assert statuses[-1] == "DELIVERED" and len(statuses) >= 3
+        assert events[-1][0] == "done"
+        assert all(
+            o["order_id"] == order_id for name, data in events if name == "orders" for o in data
+        )
+        assert stream_events(other.http) == [("orders", []), ("done", {})]
+
+
+def test_the_stream_needs_a_login(db_server: str) -> None:
+    assert httpx2.get(f"{db_server}/api/orders/stream", timeout=30).status_code == 401

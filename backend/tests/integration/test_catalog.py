@@ -91,3 +91,20 @@ def test_menu(client: httpx2.Client) -> None:
 
 def test_search_needs_a_token(db_server: str) -> None:
     assert httpx2.get(f"{db_server}/api/restaurants", timeout=30).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "query", ["veg masala dosa", "a veg masala dosa please", "vegetarian masala dosas"]
+)
+def test_describing_words_do_not_empty_a_search(client: httpx2.Client, query: str) -> None:
+    found = search(client, query=query)["restaurants"]
+    assert found
+    for dish in (d for r in found for d in r["dishes"]):
+        assert "Masala Dosa" in dish["name"] and dish["veg_type"] == "veg"
+
+
+def test_spicy_and_vegetarian_said_as_words_become_filters(client: httpx2.Client) -> None:
+    found = search(client, query="spicy food", cuisine="vegetarian")["restaurants"]
+    assert found
+    for dish in (d for r in found for d in r["dishes"]):
+        assert dish["veg_type"] == "veg" and dish["spice_level"] >= 3

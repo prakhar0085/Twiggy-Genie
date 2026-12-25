@@ -6,6 +6,9 @@ import ToolTrace from './ToolTrace.jsx'
 const PREVIEW_STARTS = 'Order preview from'
 
 export default function Message({ message }) {
+  if (message.role === 'notice') {
+    return <p className="text-center text-sm text-gray-500">{message.text}</p>
+  }
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">

@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 
 import { useAuth } from '../../app/auth.jsx'
 import { Button, inputClass } from '../../components/ui.jsx'
+import CartPanel from '../cart/CartPanel.jsx'
+import useCart from '../cart/useCart.js'
+import OrdersPanel from '../orders/OrdersPanel.jsx'
+import { STATUS_LABELS } from '../orders/status.js'
+import useOrders from '../orders/useOrders.js'
 import Message from './Message.jsx'
 import useChat from './useChat.js'
 
@@ -13,7 +18,22 @@ const SUGGESTIONS = [
 
 export default function ChatPage() {
   const { user } = useAuth()
-  const { messages, busy, send, reset } = useChat(user.id)
+  const cart = useCart()
+  // The order hook needs the chat to announce updates, and the chat needs the order hook.
+  const announceRef = useRef(() => {})
+  const orders = useOrders((order) =>
+    announceRef.current(`${order.restaurant.name}: ${STATUS_LABELS[order.status].toLowerCase()}`),
+  )
+  const chat = useChat(user.id, { onCart: cart.setCart, onOrder: orders.placed })
+  const { messages, busy, send, reset } = chat
+  useEffect(() => {
+    announceRef.current = chat.announce
+  })
+
+  // A successful edit makes the preview on screen out of date.
+  const editCart = async (action) => {
+    if (await action()) chat.dropAwaiting()
+  }
   const [draft, setDraft] = useState('')
   const end = useRef(null)
 
@@ -33,7 +53,8 @@ export default function ChatPage() {
   const { diet, city, allergens } = user.profile
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-9rem)] max-w-3xl flex-col">
+    <div className="gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="flex h-[calc(100vh-9rem)] flex-col">
       <div className="flex items-center justify-between gap-3 pb-3 text-sm text-gray-600">
         <p>
           Ordering as {diet === 'nonveg' ? 'non-vegetarian' : diet} in {city}
@@ -73,6 +94,14 @@ export default function ChatPage() {
           onChange={(event) => setDraft(event.target.value)} />
         <Button type="submit" disabled={busy || !draft.trim()}>Send</Button>
       </form>
+      </div>
+
+      <aside aria-label="Cart and orders" className="mt-6 space-y-4 lg:mt-0 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
+        <CartPanel cart={cart.cart} error={cart.error} busy={cart.busy || busy}
+          onChange={(id, quantity) => editCart(() => cart.change(id, quantity))}
+          onClear={() => editCart(cart.clear)} />
+        <OrdersPanel orders={orders.orders} error={orders.error} onCancel={orders.cancel} />
+      </aside>
     </div>
   )
 }

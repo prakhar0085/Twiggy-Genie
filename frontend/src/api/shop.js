@@ -1,0 +1,9 @@
+import { request } from './client.js'
+
+export const getCart = () => request('/api/cart')
+export const setQuantity = (dishId, quantity) =>
+  request('/api/cart/items', { method: 'POST', body: { dish_id: dishId, quantity, mode: 'set' } })
+export const clearCart = () => request('/api/cart', { method: 'DELETE' })
+
+export const getOrders = () => request('/api/orders')
+export const cancelOrder = (orderId) => request(`/api/orders/${orderId}/cancel`, { method: 'POST' })

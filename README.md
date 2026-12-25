@@ -17,7 +17,7 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | M1 Auth and profile | Done: signup, login, profile and assistant tokens, in the API and the web app |
 | M2 Commerce API | In progress: data, search, menus and ETA done; Done in the API: search, menus, cart, preview, order, tracking and cancel |
 | M3 MCP server | All 8 tools built; checked with MCP Inspector and mcp-remote, not yet inside Claude Desktop or Cursor |
-| M4 Genie agent | In progress: Done: agent, confirmation, streaming chat page with tool trace |
+| M4 Genie agent | In progress: Done: agent, confirmation, streaming chat with tool trace, live cart panel and live order tracking |
 | M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
 | M6 Evals | Not started |
 
@@ -206,3 +206,4 @@ Not available yet.
 | 2026-12-25 | Claude Code | Streaming chat API with saved conversations and tool trace, with tests | |
 | 2026-12-25 | Claude Code | Signup, login and profile pages; checked in a real browser | |
 | 2026-12-25 | Claude Code | Chat page with live tool trace and order preview; checked in a real browser | |
+| 2026-12-25 | Claude Code | Live cart panel and order tracking over SSE; checked in a real browser | |

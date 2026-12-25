@@ -25,7 +25,7 @@ function apply(reply, name, data) {
   }
 }
 
-export default function useChat(userId) {
+export default function useChat(userId, { onCart, onOrder }) {
   const storageKey = `twiggy.conversation.${userId}`
   const [conversationId, setConversationId] = useState(() => localStorage.getItem(storageKey))
   const [messages, setMessages] = useState([])
@@ -57,6 +57,8 @@ export default function useChat(userId) {
           localStorage.setItem(storageKey, data.id)
           setConversationId(data.id)
         } else {
+          if (name === 'cart') onCart(data)
+          if (name === 'order') onOrder(data.order_id)
           update((current) => apply(current, name, data))
         }
       })
@@ -68,11 +70,25 @@ export default function useChat(userId) {
     }
   }
 
+  // A line from the app itself, such as a delivery update. Placed before any reply
+  // still being written, which must stay last.
+  function announce(text) {
+    const notice = { role: 'notice', text, tools: [] }
+    setMessages((all) =>
+      all.at(-1)?.pending ? [...all.slice(0, -1), notice, all.at(-1)] : [...all, notice],
+    )
+  }
+
+  // The cart was edited by hand, so an earlier preview no longer matches it.
+  function dropAwaiting() {
+    setMessages((all) => all.map((m) => (m.awaitingYes ? { ...m, awaitingYes: false } : m)))
+  }
+
   function reset() {
     localStorage.removeItem(storageKey)
     setConversationId(null)
     setMessages([])
   }
 
-  return { messages, busy, send, reset }
+  return { messages, busy, send, reset, announce, dropAwaiting }
 }

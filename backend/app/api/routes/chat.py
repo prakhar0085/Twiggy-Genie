@@ -52,6 +52,8 @@ async def chat(body: ChatRequest, request: Request, user: CurrentUser, db: Db) -
     genie = _genie(request)
     conversation_id = body.conversation_id or await store.create(db, user.id)
     conversation = await store.load(db, user.id, conversation_id)
+    # Give the connection back: a reply can take many seconds.
+    await db.close()
 
     # One message at a time, so two cannot act on the same pending preview.
     busy = request.app.state.busy_conversations
