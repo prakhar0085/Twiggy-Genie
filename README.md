@@ -273,46 +273,47 @@ What the first run showed, and what changed:
 | Date | Tool | What it produced | What I checked or changed |
 |---|---|---|---|
 | 2026-12-22 | Claude Code | Dataset analysis and implementation plan | Reviewed the plan; chose FastAPI, React with JavaScript, Neon, Render and Groq; dropped Docker and CI; moved deployment to day 4 |
-| 2026-12-22 | Claude Code | `.gitignore`, `.env.example`, README skeleton | |
-| 2026-12-22 | Claude Code | FastAPI and React skeleton with tests | |
-| 2026-12-22 | Claude Code | `/mcp` endpoint with bearer auth and tests | |
-| 2026-12-22 | Claude Code | Signup, login and profile API with tests | |
-| 2026-12-22 | Claude Code | Eval token endpoint and database tokens on `/mcp`, with tests | |
-| 2026-12-23 | Claude Code | Restaurant and dish tables, dataset seed script, tests | |
-| 2026-12-23 | Claude Code | Restaurant search, menus and delivery time, with tests | |
-| 2026-12-23 | Claude Code | Diet and allergen rules with tests over the whole dataset | |
-| 2026-12-23 | Claude Code | Cart with safety, restaurant and spending-limit checks, with tests | |
-| 2026-12-23 | Claude Code | Order preview and placing with a single-use confirmation id, with tests | |
-| 2026-12-23 | Claude Code | Order simulator, tracking and cancellation, with tests | |
-| 2026-12-24 | Claude Code | MCP search_restaurants and get_menu tools, with tests | |
-| 2026-12-24 | Claude Code | MCP add_to_cart and view_cart tools, with tests | |
-| 2026-12-24 | Claude Code | MCP preview, place, track and cancel tools, with tests | |
-| 2026-12-24 | Claude Code | MCP security tests: bad tokens, replay, stale confirmations, isolation | |
-| 2026-12-24 | Claude Code | Injection, allergen and budget trap tests; fixed a mentioned allergy being forgotten; rate limit | |
-| 2026-12-24 | Claude Code | MCP client setup instructions; checked the mcp-remote bridge | |
-| 2026-12-25 | Claude Code | Genie agent loop (LangGraph and Groq) with tests | |
-| 2026-12-25 | Claude Code | Fixed Genie swapping a dish without asking, found in a live Groq run | |
-| 2026-12-25 | Claude Code | Automatic fallback between Groq, Gemini and Claude models, with tests | |
-| 2026-12-25 | Claude Code | Confirmation gate, clarifying question and spending-limit approval, with tests | |
-| 2026-12-25 | Claude Code | Streaming chat API with saved conversations and tool trace, with tests | |
-| 2026-12-25 | Claude Code | Signup, login and profile pages; checked in a real browser | |
-| 2026-12-25 | Claude Code | Chat page with live tool trace and order preview; checked in a real browser | |
-| 2026-12-25 | Claude Code | Live cart panel and order tracking over SSE; checked in a real browser | |
-| 2026-12-25 | Claude Code | Live status line and typing effect in the chat | |
-| 2026-12-25 | Claude Code | Cleaner reply formatting | |
-| 2026-12-25 | Claude Code | UI redesign: receipt-style preview, delivery progress, mobile cart; checked in a browser | |
-| 2026-12-25 | Claude Code | Fixed tracking by the short order number, found in manual testing | |
-| 2026-12-25 | Claude Code | Genie answers from past orders, including your usual | |
-| 2026-12-25 | Claude Code | Dish cards with one-click add, and checkout from the cart | |
-| 2026-12-25 | Claude Code | Fixed dish search returning whole menus of restaurants named after the dish | |
-| 2026-12-25 | Claude Code | Restructured chat, cart and orders screens; checked in a browser | |
-| 2026-12-25 | Claude Code | Illustration on the login and signup pages using Fluent Emoji artwork | |
-| 2026-12-25 | Claude Code | Two-step signup with diet tiles, refreshed login; checked in a browser | |
-| 2026-12-25 | Claude Code | Full-width chat with compact cart and order panels; checked in a browser | |
-| 2026-12-26 | Claude Code | Eval runner and graders; fixes for the failures found; model time limit | |
-| 2026-12-26 | Claude Code | Demo accounts with one-click login | |
-| 2026-12-26 | Claude Code | Voice input and spoken replies; checked with a simulated speech engine | |
-| 2026-12-26 | Claude Code | Hinglish support, with tests for approval, limits and allergies | |
-| 2026-12-26 | Claude Code | Time-of-day suggestions, with tests | |
-| 2026-12-26 | Claude Code | ARCHITECTURE.md; full test run and eval results on the finished code | |
+| 2026-12-22 | Claude Code | `.gitignore`, `.env.example`, README skeleton | Had it commit without a Claude co-author line from then on |
+| 2026-12-22 | Claude Code | FastAPI and React skeleton with tests | Committed and pushed it; no separate manual check |
+| 2026-12-22 | Claude Code | `/mcp` endpoint with bearer auth and tests | Committed and pushed it; no separate manual check |
+| 2026-12-22 | Claude Code | Signup, login and profile API with tests | Committed and pushed it; no separate manual check |
+| 2026-12-22 | Claude Code | Eval token endpoint and database tokens on `/mcp`, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-23 | Claude Code | Restaurant and dish tables, dataset seed script, tests | Created the Neon database it loads into |
+| 2026-12-23 | Claude Code | Restaurant search, menus and delivery time, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-23 | Claude Code | Diet and allergen rules with tests over the whole dataset | Committed and pushed it; no separate manual check |
+| 2026-12-23 | Claude Code | Cart with safety, restaurant and spending-limit checks, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-23 | Claude Code | Order preview and placing with a single-use confirmation id, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-23 | Claude Code | Order simulator, tracking and cancellation, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-24 | Claude Code | MCP search_restaurants and get_menu tools, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-24 | Claude Code | MCP add_to_cart and view_cart tools, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-24 | Claude Code | MCP preview, place, track and cancel tools, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-24 | Claude Code | MCP security tests: bad tokens, replay, stale confirmations, isolation | Committed and pushed it; no separate manual check |
+| 2026-12-24 | Claude Code | Injection, allergen and budget trap tests; fixed a mentioned allergy being forgotten; rate limit | Committed and pushed it; no separate manual check |
+| 2026-12-24 | Claude Code | MCP client setup instructions; checked the mcp-remote bridge | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Genie agent loop (LangGraph and Groq) with tests | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Fixed Genie swapping a dish without asking, found in a live Groq run | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Automatic fallback between Groq, Gemini and Claude models, with tests | Asked for free providers first; supplied the Groq, Gemini and Claude keys |
+| 2026-12-25 | Claude Code | Confirmation gate, clarifying question and spending-limit approval, with tests | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Streaming chat API with saved conversations and tool trace, with tests | Asked for a live, real-time feel while Genie works |
+| 2026-12-25 | Claude Code | Signup, login and profile pages; checked in a real browser | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Chat page with live tool trace and order preview; checked in a real browser | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Live cart panel and order tracking over SSE; checked in a real browser | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Live status line and typing effect in the chat | Asked for this after trying the chat |
+| 2026-12-25 | Claude Code | Cleaner reply formatting | Asked for this after reading the replies |
+| 2026-12-25 | Claude Code | UI redesign: receipt-style preview, delivery progress, mobile cart; checked in a browser | Asked for a more interactive design that does not look machine-made |
+| 2026-12-25 | Claude Code | Fixed tracking by the short order number, found in manual testing | Found the bug while using the app |
+| 2026-12-25 | Claude Code | Genie answers from past orders, including your usual | Found that Genie could not say how many orders I had placed |
+| 2026-12-25 | Claude Code | Dish cards with one-click add, and checkout from the cart | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Fixed dish search returning whole menus of restaurants named after the dish | Committed and pushed it; no separate manual check |
+| 2026-12-25 | Claude Code | Restructured chat, cart and orders screens; checked in a browser | Rejected the earlier chat, cart and order screens and asked for these |
+| 2026-12-25 | Claude Code | Illustration on the login and signup pages using Fluent Emoji artwork | Rejected hand-drawn art and stock photos before accepting this |
+| 2026-12-25 | Claude Code | Two-step signup with diet tiles, refreshed login; checked in a browser | Asked for better alignment and a smaller login form |
+| 2026-12-25 | Claude Code | Full-width chat with compact cart and order panels; checked in a browser | Asked for full width and a smaller chat area |
+| 2026-12-26 | Claude Code | Eval runner and graders; fixes for the failures found; model time limit | Committed and pushed it; no separate manual check |
+| 2026-12-26 | Claude Code | Demo accounts with one-click login | Committed and pushed it; no separate manual check |
+| 2026-12-26 | Claude Code | Voice input and spoken replies; checked with a simulated speech engine | Chose to build this bonus feature; the simulated-engine check was Claude Code's |
+| 2026-12-26 | Claude Code | Hinglish support, with tests for approval, limits and allergies | Chose to build this bonus feature |
+| 2026-12-26 | Claude Code | Time-of-day suggestions, with tests | Chose to build this and to skip group orders |
+| 2026-12-26 | Claude Code | ARCHITECTURE.md; full test run and eval results on the finished code | Committed and pushed it; no separate manual check |
 | 2026-12-26 | Claude Code | Audit against the hidden-test scenarios and fixes for what it found; tests and evals rerun | Asked for the audit |
+| 2026-12-26 | Claude Code | Added the live link; checked the live MCP server, chat and demo logins | Deployed the app to Render |
