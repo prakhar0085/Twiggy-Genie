@@ -93,3 +93,60 @@ def test_messages_with_nothing_to_search_on(text: str) -> None:
 )
 def test_messages_that_are_enough_to_act_on(text: str) -> None:
     assert not is_vague(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["haan", "haan ji", "haan order kar do", "order kar do", "confirm karo", "kar do"]
+)
+def test_hinglish_approval(text: str) -> None:
+    assert is_yes(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "nahi",
+        "theek hai",
+        "haan lekin do kar do",
+        "mat karo",
+        "cancel kar do",
+        "do kar do",
+        "haan par kam teekha",
+    ],
+)
+def test_hinglish_that_is_not_approval(text: str) -> None:
+    assert not is_yes(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "limit"),
+    [
+        ("kuch spicy chahiye 300 ke andar", 300),
+        ("250 rupaye tak", 250),
+        ("500 se kam mein", 500),
+        ("teen sau ke andar kuch teekha", 300),
+        ("30 minute mein chahiye", None),
+    ],
+)
+def test_hinglish_limits(text: str, limit: int | None) -> None:
+    assert read_constraints(text).max_total == limit
+
+
+@pytest.mark.parametrize(
+    ("text", "allergens"),
+    [
+        ("mujhe moongphali se allergy hai", ["peanut"]),
+        ("bina doodh ke kuch do", ["dairy"]),
+        ("kaju nahi chahiye", ["tree_nut"]),
+        ("peanut ke bina", ["peanut"]),
+        ("pyaz nahi chahiye", []),
+    ],
+)
+def test_hinglish_allergies(text: str, allergens: list[str]) -> None:
+    assert read_constraints(text).allergens == allergens
+
+
+def test_hinglish_references_and_vagueness() -> None:
+    assert is_bare_reference("do kar do") and is_bare_reference("wahi wala")
+    assert is_vague("bahut bhook lagi hai") and is_vague("kuch accha khila do")
+    assert not is_vague("kuch teekha chahiye")

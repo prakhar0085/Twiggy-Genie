@@ -52,7 +52,18 @@ _FILLER = {
     "non",
     "nonveg",
     "non-veg",
+    # Hinglish filler.
+    "kuch",
+    "chahiye",
+    "wala",
+    "wali",
+    "khana",
+    "mujhe",
+    "ek",
+    "accha",
+    "achha",
 }
+_SPICY_WORDS = {"spicy", "teekha", "tikha", "teekhi", "tikhi"}
 _VEG_WORDS = {"veg", "vegetarian", "veggie"}
 _SPICY = 3
 CUISINES = (
@@ -85,9 +96,9 @@ def _read_query(query: str) -> tuple[list[str], bool, bool, bool]:
     # "gluten free" is an allergy, handled by the allergen rules, not a dish name.
     said = _FREE_FROM.sub(" ", query.lower().replace(",", " ")).split()
     veg = bool(_VEG_WORDS & set(said)) and "non" not in said
-    words = [w for w in said if w not in _FILLER | _VEG_WORDS | {"spicy", "jain"}]
+    words = [w for w in said if w not in _FILLER | _VEG_WORDS | _SPICY_WORDS | {"jain"}]
     words = [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
-    return words, veg, "spicy" in said, "jain" in said
+    return words, veg, bool(_SPICY_WORDS & set(said)), "jain" in said
 
 
 def _is_dish_match(dish: Dish, restaurant: Restaurant, words: list[str]) -> bool:

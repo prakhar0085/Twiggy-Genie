@@ -149,6 +149,10 @@ Checked so far: MCP Inspector and the `mcp-remote` bridge. Not yet checked insid
 
 The microphone button takes one spoken sentence and sends it; the speaker button reads replies aloud. Both use the browser's speech features (Chrome and Edge support them; where they are missing the buttons are hidden). Chrome sends the audio to its own speech service. While Genie is waiting for a "yes", spoken words are only typed into the box and you press Send, so a misheard word cannot place an order.
 
+## Hinglish
+
+Genie accepts Hindi written in English letters ("kuch teekha chahiye, 300 ke andar") and replies in the same mix. The parts that decide what may happen are read by code, not the model: approval ("haan order kar do"; "theek hai" is not approval), spending limits ("300 ke andar", "teen sau tak") and allergies ("moongphali se allergy hai", "bina doodh"). These are pattern lists, so unusual phrasing may be missed; allergies saved in the profile always apply. Previews and confirmations written by the app are in English.
+
 ## Delivery time
 
 Preparation time plus straight-line distance at an assumed 20 km/h. Restaurants marked `is_open: false` never take orders. Their `open_hours` are applied only when `ENFORCE_OPEN_HOURS=true`; it is off by default so tests run at any time of day.
@@ -285,3 +289,4 @@ What the first run showed, and what changed:
 | 2026-12-26 | Claude Code | Eval runner and graders; fixes for the failures found; model time limit | |
 | 2026-12-26 | Claude Code | Demo accounts with one-click login | |
 | 2026-12-26 | Claude Code | Voice input and spoken replies; checked with a simulated speech engine | |
+| 2026-12-26 | Claude Code | Hinglish support, with tests for approval, limits and allergies | |

@@ -15,6 +15,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.genie.prompts import SYSTEM_PROMPT
+from app.genie.understand import digits
 
 # Never given to the model. Code places orders, after the user's own yes.
 WITHHELD_TOOLS = frozenset({"place_order"})
@@ -44,7 +45,7 @@ def drop_invented_limits(reply: AIMessage, messages: list[BaseMessage]) -> AIMes
     It would be enforced as a hard limit and reported to them as one they gave.
     """
     typed = " ".join(str(m.content) for m in messages if isinstance(m, HumanMessage))
-    numbers = set(re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d)", "", typed)))
+    numbers = set(re.findall(r"\d+", digits(typed)))
     for call in reply.tool_calls:
         if "max_total" in call["args"] and str(call["args"]["max_total"]) not in numbers:
             del call["args"]["max_total"]
