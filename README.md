@@ -153,6 +153,10 @@ The microphone button takes one spoken sentence and sends it; the speaker button
 
 Genie accepts Hindi written in English letters ("kuch teekha chahiye, 300 ke andar") and replies in the same mix. The parts that decide what may happen are read by code, not the model: approval ("haan order kar do"; "theek hai" is not approval), spending limits ("300 ke andar", "teen sau tak") and allergies ("moongphali se allergy hai", "bina doodh"). These are pattern lists, so unusual phrasing may be missed; allergies saved in the profile always apply. Previews and confirmations written by the app are in English.
 
+## Suggestions by time of day
+
+The chat's starting cards change with the time in India (breakfast, lunch, snack, dinner, late night). Each is a dish that is open in your city and safe for your diet and allergies, with its lowest price. Genie is also told the meal time. Weather is not used.
+
 ## Delivery time
 
 Preparation time plus straight-line distance at an assumed 20 km/h. Restaurants marked `is_open: false` never take orders. Their `open_hours` are applied only when `ENFORCE_OPEN_HOURS=true`; it is off by default so tests run at any time of day.
@@ -290,3 +294,4 @@ What the first run showed, and what changed:
 | 2026-12-26 | Claude Code | Demo accounts with one-click login | |
 | 2026-12-26 | Claude Code | Voice input and spoken replies; checked with a simulated speech engine | |
 | 2026-12-26 | Claude Code | Hinglish support, with tests for approval, limits and allergies | |
+| 2026-12-26 | Claude Code | Time-of-day suggestions, with tests | |

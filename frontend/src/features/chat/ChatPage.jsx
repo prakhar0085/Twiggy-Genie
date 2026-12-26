@@ -14,6 +14,7 @@ import QuickReplies from './QuickReplies.jsx'
 import SidePanel from './SidePanel.jsx'
 import Welcome from './Welcome.jsx'
 import useChat from './useChat.js'
+import useSuggestions from './useSuggestions.js'
 import useSpeechOutput from '../voice/useSpeechOutput.js'
 
 export default function ChatPage() {
@@ -83,6 +84,7 @@ export default function ChatPage() {
     await Promise.all([cart.refresh(), orders.placed(order.order_id)])
   }
   const speech = useSpeechOutput(messages)
+  const suggestions = useSuggestions()
   const last = messages.at(-1)
   const lastReply = messages.findLast((m) => m.role === 'assistant')
   const onScroll = (event) => {
@@ -132,7 +134,7 @@ export default function ChatPage() {
           <div ref={list} onScroll={onScroll} aria-live="polite" className="h-full overflow-y-auto scroll-smooth">
             {/* One centred column, shared with the message box below. */}
             <div data-column className={`mx-auto w-full max-w-2xl space-y-4 px-4 py-4 ${messages.length ? '' : 'h-full'}`}>
-            {messages.length === 0 && <Welcome onPick={send} />}
+            {messages.length === 0 && <Welcome meal={suggestions.meal} ideas={suggestions.ideas} onPick={send} />}
             {messages.map((message, index) => {
               const open = waiting && message === last
               return (
@@ -162,7 +164,7 @@ export default function ChatPage() {
           <div className="mx-auto w-full max-w-2xl px-4">
           {messages.length > 0 && (
             <QuickReplies hasCart={count > 0} hasOrders={orders.orders.length > 0}
-              lastReply={lastReply} disabled={busy} onPick={send} />
+              lastReply={lastReply} ideas={suggestions.ideas} disabled={busy} onPick={send} />
           )}
           <Composer ref={input} busy={busy} confirming={Boolean(waiting)} onSend={send} />
           </div>

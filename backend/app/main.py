@@ -9,7 +9,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from mcp.server.auth.provider import TokenVerifier
 
-from app.api.routes import auth, cart, catalog, chat, eval, health, orders, profile, tokens
+from app.api.routes import (
+    auth,
+    cart,
+    catalog,
+    chat,
+    eval,
+    health,
+    orders,
+    profile,
+    suggestions,
+    tokens,
+)
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError
 from app.core.rate_limit import RateLimiter
@@ -78,6 +89,7 @@ def create_app(
         cart.router,
         orders.router,
         chat.router,
+        suggestions.router,
     ):
         app.include_router(router)
     app.router.routes.append(

@@ -29,6 +29,7 @@ from app.db.models import User
 from app.db.session import Database
 from app.domain.auth import service as auth
 from app.domain.cart import service as carts
+from app.domain.catalog.suggestions import meal_time
 from app.domain.checkout.service import HIGH_VALUE_LIMIT
 from app.domain.orders.service import order_history
 from app.genie import replies
@@ -85,6 +86,8 @@ class Genie:
             cart = await carts.view_cart(db, user)
             past = await order_history(db, user_id)
             context = context_message(user.profile, cart, past)
+            # So "something for now" means the right meal.
+            context += f"\nTime in India: {meal_time()}."
 
         nothing_to_refer_to = not cart.items and not conversation.history
         # "My usual" does mean something to someone who has ordered before.
