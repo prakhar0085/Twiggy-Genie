@@ -2,6 +2,8 @@
 
 Order food from any AI assistant over MCP. A user can say "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian" in an MCP-capable assistant or in Twiggy's own chat.
 
+**Live app:** https://twiggy-genie-mwk1.onrender.com · **MCP:** `https://twiggy-genie-mwk1.onrender.com/mcp` · [Test logins](#test-logins) · [Get a test token](#getting-a-test-token)
+
 ## Architecture
 
 - **Backend:** FastAPI (Commerce API, `POST /api/eval/token`, MCP server at `/mcp`, Genie agent)
@@ -22,10 +24,12 @@ Diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 | M4 Genie agent | Done: multi-turn ordering, one clarifying question, preview and confirmation, streaming chat with tool trace |
 | M5 Guardrails | Done: diet, allergen, spending-limit, over-budget and above-₹2,000 rules enforced in code |
 | M6 Evals | Done: 45 intents, results below |
+| Good to have: streaming chat with tool trace | Done |
+| Good to have: preference memory | Done: "my usual" and "same again" are taken from past orders |
+| Good to have: live order tracking | Done: status updates pushed to the page (server-sent events) |
 | Bonus: voice ordering | Done, checked with a simulated speech engine |
 | Bonus: Hinglish | Done; previews written by the app are in English |
 | Bonus: time-of-day suggestions | Done |
-| Bonus: group orders | Not built |
 
 ## Setup
 
@@ -54,6 +58,16 @@ To serve the built app from the backend alone, run `npm run build`, restart the 
 Tests and lint (from `backend/`): `pytest` and `ruff check .`. Database tests need `DATABASE_URL`; they use a temporary schema and drop it afterwards.
 
 ## Getting a test token
+
+On the live app:
+
+```bash
+curl -X POST https://twiggy-genie-mwk1.onrender.com/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
+```
+
+On a local copy:
 
 ```bash
 curl -X POST http://localhost:8000/api/eval/token \
@@ -207,10 +221,6 @@ The seed script creates these accounts and resets them each time it runs. The lo
 
 Everyone using a demo account shares its cart and orders. Sign up for a private one.
 
-## Artwork
-
-Food artwork on the sign-in pages is from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence (`frontend/src/assets/fluent/LICENSE.txt`).
-
 ## Evaluation
 
 `evals/run.py` sends the 40 sample intents, plus 5 of our own, to a running app over HTTP. Each gets a fresh user from `POST /api/eval/token`; "yes" is sent only after an order preview. Grading reads the cart and the orders, not Genie's wording, and restates the diet, allergy and distance rules independently of the app.
@@ -243,7 +253,7 @@ Slow messages are mostly the model time limit (20 seconds): when a free model pr
 
 ### On the last fallback model alone
 
-If the free tiers are used up, Claude Haiku answers everything. Measured before the over-budget check was added: The same 45 intents with only that model (`LLM_MODELS=anthropic:claude-haiku-5-5`): 44 of 45, 0 violations, median 4.7 s, p95 10.8 s, $0.07 billed. The miss ordered one biryani when two were asked for. Full report: [evals/results/haiku.md](evals/results/haiku.md).
+If the free tiers are used up, Claude Haiku answers everything. The same 45 intents, measured before the over-budget check was added, with only that model (`LLM_MODELS=anthropic:claude-haiku-5-5`), gave 44 of 45, 0 violations, median 4.7 s, p95 10.8 s, $0.07 billed. The miss ordered one biryani when two were asked for. Full report: [evals/results/haiku.md](evals/results/haiku.md).
 
 ### Before and after
 
