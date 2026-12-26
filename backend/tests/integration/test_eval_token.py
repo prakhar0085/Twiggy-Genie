@@ -88,3 +88,20 @@ def test_mcp_tokens_need_a_login_and_can_be_revoked(db_server: str) -> None:
         assert stolen.status_code == 401
         assert browser.delete("/api/me/tokens").status_code == 204
         assert mcp_status(token) == 401
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"diet": "non-veg"},
+        {"diet": "Vegetarian"},
+        {"diet": "Non_Veg"},
+        {"allergens": None},
+        {"allergens": ["none"]},
+        {"budget": None},
+        {"budget": 499.5},
+    ],
+)
+def test_accepts_the_ways_these_values_get_written(db_server: str, change: dict) -> None:
+    token = new_token(db_server, BODY | change)
+    assert profile_of(db_server, token)["profile"]["diet"] in ("veg", "nonveg")

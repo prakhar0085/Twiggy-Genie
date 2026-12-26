@@ -2,7 +2,7 @@
 
 import re
 
-from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -64,6 +64,57 @@ _FILLER = {
     "achha",
 }
 _SPICY_WORDS = {"spicy", "teekha", "tikha", "teekhi", "tikhi"}
+# Words from a whole sentence, which an assistant may pass as the query.
+_FILLER |= {
+    "something",
+    "anything",
+    "options",
+    "option",
+    "best",
+    "popular",
+    "cheap",
+    "quick",
+    "bites",
+    "bite",
+    "recommended",
+    "recommend",
+    "suggest",
+    "show",
+    "find",
+    "get",
+    "give",
+    "want",
+    "need",
+    "i",
+    "am",
+    "is",
+    "that",
+    "which",
+    "in",
+    "of",
+    "and",
+    "or",
+    "to",
+    "from",
+    "near",
+    "today",
+    "tonight",
+    "now",
+    "under",
+    "below",
+    "within",
+    "upto",
+    "rupees",
+    "rs",
+    "minutes",
+    "mins",
+    "arrives",
+    "arriving",
+    "delivery",
+    "delivered",
+}
+_SAME_MEANING = {"sweet": "dessert", "sweets": "dessert", "meetha": "dessert"}
+_WITHOUT = re.compile(r"\b(?:no|without)\s+\w+")
 _VEG_WORDS = {"veg", "vegetarian", "veggie"}
 _SPICY = 3
 CUISINES = (
@@ -82,8 +133,12 @@ _FREE_FROM = re.compile(r"\b\w+[- ]free\b")
 
 
 def _known_cuisine(said: str) -> str | None:
-    """The data's name for a cuisine: "dessert" means "Desserts"."""
-    wanted = said.lower().rstrip("s")
+    """The data's name for a cuisine: "sweets" means "Desserts", "Chinese food" "Chinese"."""
+    words = said.lower().replace("-", " ").replace("_", " ").split()
+    spoken = " ".join(words)
+    if spoken != "street food":  # here "food" is part of the name
+        spoken = " ".join(w for w in words if w not in ("food", "cuisine", "dishes"))
+    wanted = _SAME_MEANING.get(spoken, spoken).rstrip("s")
     return next((c for c in CUISINES if c.lower().rstrip("s") == wanted), None)
 
 
@@ -94,11 +149,37 @@ def _read_query(query: str) -> tuple[list[str], bool, bool, bool]:
     in the name would find nothing. Plural "s" is removed: "dosas" finds "Masala Dosa".
     """
     # "gluten free" is an allergy, handled by the allergen rules, not a dish name.
-    said = _FREE_FROM.sub(" ", query.lower().replace(",", " ")).split()
+    # "no peanuts" must not become a search for peanuts; allergies are applied elsewhere.
+    text = _WITHOUT.sub(" ", _FREE_FROM.sub(" ", query.lower().replace(",", " ")))
+    said = [_SAME_MEANING.get(w, w) for w in text.replace("₹", " ").split() if not w.isdigit()]
     veg = bool(_VEG_WORDS & set(said)) and "non" not in said
-    words = [w for w in said if w not in _FILLER | _VEG_WORDS | _SPICY_WORDS | {"jain"}]
-    words = [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
+    ignored = _FILLER | _VEG_WORDS | _SPICY_WORDS | {"jain"}
+    words = [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in said if w not in ignored]
+    words = [w for w in words if w not in ignored]  # "snacks" is filler as "snack" too
     return words, veg, bool(_SPICY_WORDS & set(said)), "jain" in said
+
+
+async def restaurant_named(db: AsyncSession, said: str) -> str | None:
+    """A restaurant the words name, such as "spice house 7", whether or not it exists.
+
+    Names in the data are numbered, and the number is what tells two of them apart.
+    """
+    names = await db.scalars(select(Restaurant.name))
+    stems = {re.escape(n.lower().rsplit(" ", 1)[0]) for n in names if n[-1:].isdigit()}
+    if not stems:
+        return None
+    found = re.search(rf"\b(?:{'|'.join(stems)}) \d+\b", " ".join(said.lower().split()))
+    return found.group(0) if found else None
+
+
+async def missing_restaurant(db: AsyncSession, said: str, city: str) -> str | None:
+    """The name of a restaurant the words ask for that is not in this city."""
+    if not (named := await restaurant_named(db, said)):
+        return None
+    here = await db.scalar(
+        select(Restaurant.id).where(func.lower(Restaurant.name) == named, Restaurant.city == city)
+    )
+    return None if here else named.title()
 
 
 def _is_dish_match(dish: Dish, restaurant: Restaurant, words: list[str]) -> bool:
@@ -170,6 +251,9 @@ async def search(
         cuisine = ""
     else:
         cuisine = _known_cuisine(cuisine) or cuisine
+    if named := await restaurant_named(db, filters.query or ""):
+        query = query.where(func.lower(Restaurant.name) == named)
+        words = [w for w in words if w not in named.split()]
     if words:
         # Either a dish search ("chinese noodles": each word in the dish name or cuisine)
         # or a restaurant search (every word in its name). Words are never split between

@@ -197,5 +197,7 @@ Each order stores when its next step is due. A background task advances due orde
 - A model provider once never answered and the chat waited indefinitely. Each model now has a time limit.
 - A live run showed Genie swapping a dish to get round a spending limit. Such refusals now end the turn and code asks the user.
 - An allergy mentioned in chat was forgotten when the cart was emptied. It now stays until an order is placed or the cart is cleared.
+- Asked for a restaurant that is not in the city, the model guessed an id from the number in its name and previewed another one. Code now answers before the model does.
+- Outside assistants asked "which one?" where Genie would have acted. The MCP server instructions now say to add the best match and preview it.
 
 Evaluation method and results are in the [README](README.md#evaluation).

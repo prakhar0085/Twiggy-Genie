@@ -45,3 +45,10 @@ OTHER_RESTAURANT = (
 )
 WHICH_DISH = "Which dish would you like? Your cart is empty."
 WHAT_KIND = "Happy to. Is there a dish or cuisine you feel like, or a price to stay under?"
+
+
+def no_such_restaurant(name: str, city: str) -> str:
+    return (
+        f"I could not find **{name}** in {city}, so I have not added anything."
+        "\n\nWould you like me to look at other restaurants?"
+    )

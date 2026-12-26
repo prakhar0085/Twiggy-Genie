@@ -132,3 +132,33 @@ def test_jain_and_free_from_wording_in_a_query(client: httpx2.Client) -> None:
     by_id = {d["id"]: d for d in DISHES}
     for dish in (d for r in found for d in r["dishes"]):
         assert by_id[dish["id"]]["jain_friendly"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "something spicy",
+        "something spicy under ₹300",
+        "best dosa",
+        "dosa options",
+        "something sweet",
+        "masala dosa, no peanuts",
+        "cheap snacks",
+    ],
+)
+def test_ordinary_wording_finds_food(client: httpx2.Client, query: str) -> None:
+    assert search(client, query=query)["restaurants"]
+
+
+@pytest.mark.parametrize("cuisine", ["South-Indian", "street-food", "Chinese food", "sweets"])
+def test_cuisine_spellings(client: httpx2.Client, cuisine: str) -> None:
+    assert search(client, cuisine=cuisine)["restaurants"]
+
+
+def test_a_numbered_restaurant_name_finds_only_that_restaurant(client: httpx2.Client) -> None:
+    here = [r for r in RESTAURANTS if r["city"] == "Bengaluru" and r["is_open"]]
+    wanted = here[0]["name"]
+    found = search(client, query=f"food from {wanted}")["restaurants"]
+    assert [r["name"] for r in found] == [wanted]
+    stem = wanted.rsplit(" ", 1)[0]
+    assert search(client, query=f"{stem} 9999")["restaurants"] == []

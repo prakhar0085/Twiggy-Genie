@@ -244,3 +244,10 @@ def test_genie_knows_past_orders_and_the_usual(session: Session) -> None:
 
     usual = ScriptedModel(wants("add_to_cart", dish_id=PLAIN["id"]), AIMessage("Your usual."))
     assert session.say(usual, "my usual please").preview  # a new chat, yet not asked "which?"
+
+
+def test_a_restaurant_that_is_not_here_is_said_to_be_missing(session: Session) -> None:
+    model = ScriptedModel()  # no replies: code answers without asking it
+    turn = session.say(model, "order from Dosa Junction 9999, whatever they recommend")
+    assert "could not find **Dosa Junction 9999**" in turn.reply and turn.reply.endswith("?")
+    assert model.seen == [] and session.http.get("/api/cart").json()["items"] == []

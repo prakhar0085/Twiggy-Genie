@@ -79,3 +79,10 @@ async def test_client_lists_the_tools(url: str, mode: str) -> None:
     assert all(t.output_schema and t.input_schema for t in tools)
     # Identity comes from the token: no tool lets the caller name a user.
     assert not any("user_id" in t.input_schema.get("properties", {}) for t in tools)
+
+
+def test_a_trailing_slash_works_too(url: str) -> None:
+    headers = HEADERS | {"Authorization": f"Bearer {TOKEN}"}
+    response = httpx2.post(f"{url}/", json=INITIALIZE, headers=headers)
+    assert response.status_code == 200
+    assert httpx2.post(f"{url}/", json=INITIALIZE, headers=HEADERS).status_code == 401

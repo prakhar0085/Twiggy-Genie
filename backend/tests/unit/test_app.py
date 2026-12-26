@@ -24,7 +24,7 @@ def test_react_routes_return_the_index_page(client: TestClient) -> None:
     assert "id=root" in client.get("/orders/123").text
 
 
-@pytest.mark.parametrize("path", ["/api/unknown", "/mcp/"])
+@pytest.mark.parametrize("path", ["/api/unknown"])
 def test_backend_paths_never_fall_back_to_react(client: TestClient, path: str) -> None:
     assert client.get(path, follow_redirects=False).status_code == 404
 

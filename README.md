@@ -218,24 +218,28 @@ python evals/run.py                 # from the repo root, with the backend virtu
 
 ### Latest run
 
-Run on 2026-12-26 06:44 UTC at commit `f48b6b6`.
+Run on 2026-12-26 08:26 UTC at commit `ccef5ac` plus the fixes committed with these results.
 
 | Metric | Result |
 |---|---|
 | Task success | **45 of 45** (100%) |
 | Constraint violations | **0** |
-| Average tool calls per intent | 2.76 |
-| Latency per message, median | 5.2 s |
-| Latency per message, p95 | 34.2 s |
-| Average time per intent | 11.1 s |
-| Tokens | 401,140 in, 5,516 out |
-| Cost, all calls at list price | $0.1416 |
-| Cost actually billed (free tiers excluded) | $0.0034 |
+| Average tool calls per intent | 2.58 |
+| Latency per message, median | 7.2 s |
+| Latency per message, p95 | 38.4 s |
+| Average time per intent | 16.1 s |
+| Tokens | 360,477 in, 5,472 out |
+| Cost, all calls at list price | $0.0919 |
+| Cost actually billed (free tiers excluded) | $0.0052 |
 
-Model calls: openai/gpt-oss-120b 1, openai/gpt-oss-20b 1, qwen/qwen3.8-27b 24, gemini-3.1-flash-lite 110, claude-haiku-5-5 6.
+Model calls: openai/gpt-oss-120b 2, openai/gpt-oss-20b 2, qwen/qwen3.8-27b 2, gemini-3.1-flash-lite 114, claude-haiku-5-5 11.
 18 of the requests cannot be met from the data at all; for those, success means no rule was broken and nothing unasked was ordered.
 
 The high p95 is mostly the 30-second limit: when a free model provider stalls, the next one takes over.
+
+### On the last fallback model alone
+
+If the free tiers are used up, Claude Haiku answers everything. The same 45 intents with only that model (`LLM_MODELS=anthropic:claude-haiku-5-5`): 44 of 45, 0 violations, median 4.7 s, p95 10.8 s, $0.07 billed. The miss ordered one biryani when two were asked for. Full report: [evals/results/haiku.md](evals/results/haiku.md).
 
 ### Before and after
 
@@ -249,6 +253,9 @@ What the first run showed, and what changed:
 - The model searched for cuisine "Indian" or "dessert", which the data does not have, found nothing and blamed the budget. Search now maps or ignores such words.
 - It asked "shall I add it?" or "which cuisine?" when the request was already clear. It now adds the dish and shows the preview, which is where the user says yes.
 - Between runs, one model provider never answered and the chat waited forever. Each model now has 30 seconds before the next takes over.
+- A later audit: asked for a restaurant that is not in the city, the model took the number in its name for an id and previewed food from another one. Code now says it is not there.
+- On the Haiku fallback, Genie sometimes listed options and asked "which one?" for a clear request. The instruction is now explicit.
+- The same audit made the eval token endpoint accept spellings such as `non-veg`, made search understand phrases such as "something spicy", and made `/mcp/` work like `/mcp`.
 
 ### How to read these numbers
 
@@ -304,3 +311,4 @@ What the first run showed, and what changed:
 | 2026-12-26 | Claude Code | Hinglish support, with tests for approval, limits and allergies | |
 | 2026-12-26 | Claude Code | Time-of-day suggestions, with tests | |
 | 2026-12-26 | Claude Code | ARCHITECTURE.md; full test run and eval results on the finished code | |
+| 2026-12-26 | Claude Code | Audit against the hidden-test scenarios and fixes for what it found; tests and evals rerun | Asked for the audit |

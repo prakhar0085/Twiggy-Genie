@@ -92,7 +92,7 @@ def create_app(
         suggestions.router,
     ):
         app.include_router(router)
-    app.router.routes.append(
+    app.router.routes.extend(
         build_mcp_route(mcp_server, verifier or DatabaseTokenVerifier(database), settings)
     )
     mount_frontend(app, settings.frontend_dist)  # keep last

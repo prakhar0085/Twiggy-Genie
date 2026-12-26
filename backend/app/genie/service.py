@@ -29,6 +29,7 @@ from app.db.models import User
 from app.db.session import Database
 from app.domain.auth import service as auth
 from app.domain.cart import service as carts
+from app.domain.catalog.service import missing_restaurant
 from app.domain.catalog.suggestions import meal_time
 from app.domain.checkout.service import HIGH_VALUE_LIMIT
 from app.domain.orders.service import order_history
@@ -83,11 +84,17 @@ class Genie:
                 await carts.set_constraints(
                     db, user, max_total=raised or stated.max_total, allergens=stated.allergens
                 )
+            city = user.profile.city
+            missing = None if approval else await missing_restaurant(db, text, city)
             cart = await carts.view_cart(db, user)
             past = await order_history(db, user_id)
             context = context_message(user.profile, cart, past)
             # So "something for now" means the right meal.
             context += f"\nTime in India: {meal_time()}."
+
+        # Said by code: a model may take the "7" for an id and order from somewhere else.
+        if missing:
+            return self._said(conversation, text, replies.no_such_restaurant(missing, city))
 
         nothing_to_refer_to = not cart.items and not conversation.history
         # "My usual" does mean something to someone who has ordered before.
