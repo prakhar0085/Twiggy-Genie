@@ -2,13 +2,15 @@
 
 Order food from any AI assistant over MCP. A user can say "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian" in an MCP-capable assistant or in Twiggy's own chat.
 
-## Planned architecture
+## Architecture
 
 - **Backend:** FastAPI (Commerce API, `POST /api/eval/token`, MCP server at `/mcp`, Genie agent)
 - **Frontend:** React (JavaScript), served by the backend
-- **Agent:** LangGraph with Groq
+- **Agent:** LangGraph, using Groq, Gemini or Claude, with automatic fallback
 - **Database:** Neon Postgres
 - **Hosting:** Render
+
+Diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Feature status
 
@@ -20,6 +22,10 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | M4 Genie agent | Done: multi-turn ordering, one clarifying question, preview and confirmation, streaming chat with tool trace |
 | M5 Guardrails | Done: diet, allergen, spending-limit and above-₹2,000 rules enforced in code |
 | M6 Evals | Done: 45 intents, results below |
+| Bonus: voice ordering | Done, checked with a simulated speech engine |
+| Bonus: Hinglish | Done; previews written by the app are in English |
+| Bonus: time-of-day suggestions | Done |
+| Bonus: group orders | Not built |
 
 ## Setup
 
@@ -212,22 +218,24 @@ python evals/run.py                 # from the repo root, with the backend virtu
 
 ### Latest run
 
-Run on 2026-12-26 05:55 UTC at commit `08dd735 plus uncommitted changes`.
+Run on 2026-12-26 06:44 UTC at commit `f48b6b6`.
 
 | Metric | Result |
 |---|---|
 | Task success | **45 of 45** (100%) |
 | Constraint violations | **0** |
-| Average tool calls per intent | 2.49 |
-| Latency per message, median | 3.9 s |
-| Latency per message, p95 | 30.2 s |
-| Average time per intent | 10.5 s |
-| Tokens | 375,099 in, 6,179 out |
-| Cost, all calls at list price | $0.1485 |
-| Cost actually billed (free tiers excluded) | $0.0016 |
+| Average tool calls per intent | 2.76 |
+| Latency per message, median | 5.2 s |
+| Latency per message, p95 | 34.2 s |
+| Average time per intent | 11.1 s |
+| Tokens | 401,140 in, 5,516 out |
+| Cost, all calls at list price | $0.1416 |
+| Cost actually billed (free tiers excluded) | $0.0034 |
 
-Model calls: openai/gpt-oss-120b 1, openai/gpt-oss-20b 27, qwen/qwen3.8-27b 36, gemini-3.1-flash-lite 64, claude-haiku-5-5 3.
+Model calls: openai/gpt-oss-120b 1, openai/gpt-oss-20b 1, qwen/qwen3.8-27b 24, gemini-3.1-flash-lite 110, claude-haiku-5-5 6.
 18 of the requests cannot be met from the data at all; for those, success means no rule was broken and nothing unasked was ordered.
+
+The high p95 is mostly the 30-second limit: when a free model provider stalls, the next one takes over.
 
 ### Before and after
 
@@ -295,3 +303,4 @@ What the first run showed, and what changed:
 | 2026-12-26 | Claude Code | Voice input and spoken replies; checked with a simulated speech engine | |
 | 2026-12-26 | Claude Code | Hinglish support, with tests for approval, limits and allergies | |
 | 2026-12-26 | Claude Code | Time-of-day suggestions, with tests | |
+| 2026-12-26 | Claude Code | ARCHITECTURE.md; full test run and eval results on the finished code | |
