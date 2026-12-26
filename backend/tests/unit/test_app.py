@@ -18,6 +18,7 @@ def client(tmp_path: Path) -> TestClient:
 
 def test_health(client: TestClient) -> None:
     assert client.get("/health").json() == {"status": "ok"}
+    assert client.head("/health").status_code == 200
 
 
 def test_react_routes_return_the_index_page(client: TestClient) -> None:
