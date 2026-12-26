@@ -1,4 +1,7 @@
 const PATHS = {
+  mic: 'M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zM6 11v1a6 6 0 0012 0v-1M12 18v3',
+  speaker: 'M5 9h3l5-4v14l-5-4H5zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
+  mute: 'M5 9h3l5-4v14l-5-4H5zM17 9l5 6M22 9l-5 6',
   send: 'M5 12h13M13 6l6 6-6 6',
   bag: 'M6 8h12l-1 12H7L6 8zm3 0V6a3 3 0 016 0v2',
   plus: 'M12 5v14M5 12h14',

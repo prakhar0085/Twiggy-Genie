@@ -14,6 +14,7 @@ import QuickReplies from './QuickReplies.jsx'
 import SidePanel from './SidePanel.jsx'
 import Welcome from './Welcome.jsx'
 import useChat from './useChat.js'
+import useSpeechOutput from '../voice/useSpeechOutput.js'
 
 export default function ChatPage() {
   const { user } = useAuth()
@@ -81,6 +82,7 @@ export default function ChatPage() {
     chat.announce(`Order placed: ₹${order.total}, about ${order.eta_minutes} min`)
     await Promise.all([cart.refresh(), orders.placed(order.order_id)])
   }
+  const speech = useSpeechOutput(messages)
   const last = messages.at(-1)
   const lastReply = messages.findLast((m) => m.role === 'assistant')
   const onScroll = (event) => {
@@ -114,6 +116,13 @@ export default function ChatPage() {
             <Icon name="bag" />
             {count > 0 ? `${count} · ₹${cart.cart.total}` : 'Cart'}
           </button>
+          {speech.supported && (
+            <button type="button" onClick={speech.toggle} aria-pressed={speech.enabled}
+              aria-label="Read replies aloud" title={speech.enabled ? 'Replies are read aloud' : 'Read replies aloud'}
+              className={`grid h-9 w-9 place-items-center rounded-lg border ${speech.enabled ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-stone-300 text-stone-500 hover:text-ink'}`}>
+              <Icon name={speech.enabled ? 'speaker' : 'mute'} />
+            </button>
+          )}
           {messages.length > 0 && (
             <Button type="button" variant="secondary" onClick={reset} disabled={busy}>New chat</Button>
           )}
@@ -155,7 +164,7 @@ export default function ChatPage() {
             <QuickReplies hasCart={count > 0} hasOrders={orders.orders.length > 0}
               lastReply={lastReply} disabled={busy} onPick={send} />
           )}
-          <Composer ref={input} busy={busy} onSend={send} />
+          <Composer ref={input} busy={busy} confirming={Boolean(waiting)} onSend={send} />
           </div>
         </div>
       </section>
