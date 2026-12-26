@@ -189,7 +189,11 @@ It acts when a message names a dish, cuisine, meal or constraint. It asks one qu
 
 ## Live link
 
-Not deployed yet.
+- App: https://twiggy-genie-mwk1.onrender.com
+- MCP endpoint: `https://twiggy-genie-mwk1.onrender.com/mcp`
+- Test token: `POST https://twiggy-genie-mwk1.onrender.com/api/eval/token`
+
+Log in with a [test login](#test-logins).
 
 ## Test logins
 
