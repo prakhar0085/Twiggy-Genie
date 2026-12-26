@@ -20,6 +20,7 @@ class Pending:
     total: int
     needs_second_yes: bool
     first_yes_given: bool = False
+    over_budget: bool = False  # the preview said so, so the yes covers it
 
 
 @dataclass

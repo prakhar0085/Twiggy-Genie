@@ -76,7 +76,9 @@ def test_preview_then_place(customer: Customer) -> None:
     assert preview["eta_minutes"] > FOOD["prep_minutes"]
     assert preview["requires_high_value_ack"] is False
 
-    order = customer.place(preview["confirmation_id"])
+    order = customer.place(
+        preview["confirmation_id"], acknowledge_over_budget=preview["over_budget"]
+    )
     assert order.status_code == 201, order.text
     assert order.json()["status"] == "PLACED" and order.json()["total"] == preview["total"]
     assert customer.http.get("/api/cart").json()["items"] == []
@@ -135,8 +137,20 @@ def test_a_large_order_needs_a_second_yes(customer: Customer) -> None:
     preview = customer.preview().json()
     assert preview["total"] > 2000 and preview["requires_high_value_ack"] and preview["over_budget"]
     confirmation = preview["confirmation_id"]
-    assert refusal(customer.place(confirmation)) == "HIGH_VALUE_ACK_REQUIRED"
-    assert customer.place(confirmation, acknowledge_high_value=True).status_code == 201
+    budget_ok = {"acknowledge_over_budget": True}
+    assert refusal(customer.place(confirmation, **budget_ok)) == "HIGH_VALUE_ACK_REQUIRED"
+    both = budget_ok | {"acknowledge_high_value": True}
+    assert customer.place(confirmation, **both).status_code == 201
+
+
+def test_an_order_over_the_usual_budget_needs_the_users_ok(customer: Customer) -> None:
+    customer.add(quantity=3)
+    preview = customer.preview().json()
+    assert preview["over_budget"] and preview["total"] <= 2000
+    confirmation = preview["confirmation_id"]
+    assert refusal(customer.place(confirmation)) == "OVER_BUDGET_ACK_REQUIRED"
+    assert customer.http.get("/api/orders").json() == []
+    assert customer.place(confirmation, acknowledge_over_budget=True).status_code == 201
 
 
 def test_a_limit_stated_at_preview_is_kept(customer: Customer) -> None:

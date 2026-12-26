@@ -13,9 +13,13 @@ export const addDish = (dishId, replaceCart = false, quantity = 1) =>
     body: { dish_id: dishId, replace_cart: replaceCart, quantity },
   })
 export const previewOrder = () => request('/api/cart/preview', { method: 'POST', body: {} })
-export const placeOrder = (confirmationId, acknowledgeHighValue) =>
+export const placeOrder = (confirmationId, acknowledgeHighValue, acknowledgeOverBudget) =>
   request('/api/orders', {
     method: 'POST',
-    body: { confirmation_id: confirmationId, acknowledge_high_value: acknowledgeHighValue },
+    body: {
+      confirmation_id: confirmationId,
+      acknowledge_high_value: acknowledgeHighValue,
+      acknowledge_over_budget: acknowledgeOverBudget,
+    },
   })
 

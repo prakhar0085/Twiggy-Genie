@@ -44,6 +44,7 @@ async def place_order(
         user,
         body.confirmation_id,
         acknowledge_high_value=body.acknowledge_high_value,
+        acknowledge_over_budget=body.acknowledge_over_budget,
         enforce_hours=settings.enforce_open_hours,
         step_seconds=settings.sim_step_seconds,
     )

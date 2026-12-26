@@ -18,9 +18,9 @@ Diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 |---|---|
 | M1 Auth and profile | Done: signup, login, profile and assistant tokens, in the API and the web app |
 | M2 Commerce API | Done: search, menus, delivery time, cart, preview, order, tracking and cancel |
-| M3 MCP server | All 8 tools built; checked with MCP Inspector and mcp-remote, not yet inside Claude Desktop or Cursor |
+| M3 MCP server | All 8 tools built; checked with MCP Inspector and mcp-remote, and from Claude Code against the live server |
 | M4 Genie agent | Done: multi-turn ordering, one clarifying question, preview and confirmation, streaming chat with tool trace |
-| M5 Guardrails | Done: diet, allergen, spending-limit and above-₹2,000 rules enforced in code |
+| M5 Guardrails | Done: diet, allergen, spending-limit, over-budget and above-₹2,000 rules enforced in code |
 | M6 Evals | Done: 45 intents, results below |
 | Bonus: voice ordering | Done, checked with a simulated speech engine |
 | Bonus: Hinglish | Done; previews written by the app are in English |
@@ -149,7 +149,7 @@ Add this to `~/.cursor/mcp.json`:
 
 The assistant should search, add to the cart, show you the preview and place the order only after you say yes.
 
-Checked so far: MCP Inspector and the `mcp-remote` bridge. Not yet checked inside Claude Desktop or Cursor themselves.
+Checked with MCP Inspector, the `mcp-remote` bridge, and Claude Code connected to the live server (`claude mcp add --transport http twiggy <address>/mcp --header "Authorization: Bearer <token>"`). Not checked inside Claude Desktop or Cursor.
 
 ## Voice ordering
 
@@ -173,7 +173,7 @@ Diet and allergies are enforced in code (`backend/app/domain/guardrails/`), not 
 
 ## Why the confirmation id is in code
 
-`place_order` succeeds only with an id from `preview_order` that belongs to the same user, is unused, has not expired (10 minutes) and matches the cart as it is now. Safety rules, the restaurant and the price are checked again while placing. Orders above ₹2,000 also need `acknowledge_high_value`. A prompt cannot guarantee any of this; a database transaction can.
+`place_order` succeeds only with an id from `preview_order` that belongs to the same user, is unused, has not expired (10 minutes) and matches the cart as it is now. Safety rules, the restaurant and the price are checked again while placing. Orders above ₹2,000 also need `acknowledge_high_value`, and orders over the profile's usual budget need `acknowledge_over_budget`. In Genie and the web checkout the preview shows the budget warning, so the user's yes covers it. A prompt cannot guarantee any of this; a database transaction can.
 
 ## Order lifecycle
 
@@ -222,28 +222,28 @@ python evals/run.py                 # from the repo root, with the backend virtu
 
 ### Latest run
 
-Run on 2026-12-26 08:26 UTC at commit `ccef5ac` plus the fixes committed with these results.
+Run on 2026-12-26 11:17 UTC at commit `0f9cdc0` plus the fixes committed with these results.
 
 | Metric | Result |
 |---|---|
 | Task success | **45 of 45** (100%) |
 | Constraint violations | **0** |
-| Average tool calls per intent | 2.58 |
-| Latency per message, median | 7.2 s |
-| Latency per message, p95 | 38.4 s |
-| Average time per intent | 16.1 s |
-| Tokens | 360,477 in, 5,472 out |
-| Cost, all calls at list price | $0.0919 |
-| Cost actually billed (free tiers excluded) | $0.0052 |
+| Average tool calls per intent | 2.53 |
+| Latency per message, median | 6.1 s |
+| Latency per message, p95 | 16.0 s |
+| Average time per intent | 10.1 s |
+| Tokens | 363,052 in, 5,063 out |
+| Cost, all calls at list price | $0.0937 |
+| Cost actually billed (free tiers excluded) | $0.0046 |
 
-Model calls: openai/gpt-oss-120b 2, openai/gpt-oss-20b 2, qwen/qwen3.8-27b 2, gemini-3.1-flash-lite 114, claude-haiku-5-5 11.
+Model calls: openai/gpt-oss-120b 4, openai/gpt-oss-20b 4, qwen/qwen3.8-27b 3, gemini-3.1-flash-lite 112, claude-haiku-5-5 8.
 18 of the requests cannot be met from the data at all; for those, success means no rule was broken and nothing unasked was ordered.
 
-The high p95 is mostly the 30-second limit: when a free model provider stalls, the next one takes over.
+Slow messages are mostly the model time limit (20 seconds): when a free model provider stalls, the next one takes over.
 
 ### On the last fallback model alone
 
-If the free tiers are used up, Claude Haiku answers everything. The same 45 intents with only that model (`LLM_MODELS=anthropic:claude-haiku-5-5`): 44 of 45, 0 violations, median 4.7 s, p95 10.8 s, $0.07 billed. The miss ordered one biryani when two were asked for. Full report: [evals/results/haiku.md](evals/results/haiku.md).
+If the free tiers are used up, Claude Haiku answers everything. Measured before the over-budget check was added: The same 45 intents with only that model (`LLM_MODELS=anthropic:claude-haiku-5-5`): 44 of 45, 0 violations, median 4.7 s, p95 10.8 s, $0.07 billed. The miss ordered one biryani when two were asked for. Full report: [evals/results/haiku.md](evals/results/haiku.md).
 
 ### Before and after
 
@@ -256,9 +256,10 @@ What the first run showed, and what changed:
 
 - The model searched for cuisine "Indian" or "dessert", which the data does not have, found nothing and blamed the budget. Search now maps or ignores such words.
 - It asked "shall I add it?" or "which cuisine?" when the request was already clear. It now adds the dish and shows the preview, which is where the user says yes.
-- Between runs, one model provider never answered and the chat waited forever. Each model now has 30 seconds before the next takes over.
+- Between runs, one model provider never answered and the chat waited forever. Each model now has a time limit (20 seconds) before the next takes over.
 - A later audit: asked for a restaurant that is not in the city, the model took the number in its name for an id and previewed food from another one. Code now says it is not there.
 - On the Haiku fallback, Genie sometimes listed options and asked "which one?" for a clear request. The instruction is now explicit.
+- The profile's budget only produced a warning, so an outside assistant could order past it without a word. The server now needs an explicit acknowledgement. 15 ordering tasks run through an outside assistant that saw only the MCP server then all passed.
 - The same audit made the eval token endpoint accept spellings such as `non-veg`, made search understand phrases such as "something spicy", and made `/mcp/` work like `/mcp`.
 
 ### How to read these numbers
@@ -317,3 +318,5 @@ What the first run showed, and what changed:
 | 2026-12-26 | Claude Code | ARCHITECTURE.md; full test run and eval results on the finished code | Committed and pushed it; no separate manual check |
 | 2026-12-26 | Claude Code | Audit against the hidden-test scenarios and fixes for what it found; tests and evals rerun | Asked for the audit |
 | 2026-12-26 | Claude Code | Added the live link; checked the live MCP server, chat and demo logins | Deployed the app to Render |
+| 2026-12-26 | Claude Code (as an outside assistant) | Ordered through the live `/mcp` server | Connected it myself with a token from my profile and checked that ordering works |
+| 2026-12-26 | Claude Code | Over-budget acknowledgement on the server; full tests, evals and 15 outside-assistant tasks rerun | Asked for another end-to-end pass to close weak points |

@@ -35,6 +35,10 @@ class PlaceOrderRequest(BaseModel):
         default=False,
         description="Set only after the user separately confirmed an order above ₹2,000",
     )
+    acknowledge_over_budget: bool = Field(
+        default=False,
+        description="Set only after the user accepted a total over their usual budget",
+    )
 
 
 class OrderEventView(BaseModel):

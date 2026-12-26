@@ -40,7 +40,12 @@ export default function Checkout({ cart, busy, onPlaced }) {
       return
     }
     run(async () => {
-      const order = await placeOrder(preview.confirmation_id, preview.requires_high_value_ack)
+      // The budget warning is on screen, so this tap accepts it.
+      const order = await placeOrder(
+        preview.confirmation_id,
+        preview.requires_high_value_ack,
+        preview.over_budget,
+      )
       await onPlaced(order)
     })
   }

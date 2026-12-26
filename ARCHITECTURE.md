@@ -91,7 +91,7 @@ Streamable HTTP, stateless, using the official Python SDK 2.x. It serves current
 | `add_to_cart` | dish_id, quantity, `add` or `set`, replace_cart, extra allergies, max_total | The cart |
 | `view_cart` | none | Items, total, warnings |
 | `preview_order` | max_total | `confirmation_id`, total, delivery time, address |
-| `place_order` | confirmation_id, acknowledge_high_value | The order |
+| `place_order` | confirmation_id, acknowledge_high_value, acknowledge_over_budget | The order |
 | `track_order` | order_id (optional) | Status and history |
 | `cancel_order` | order_id | Status |
 
@@ -117,7 +117,7 @@ sequenceDiagram
   S-->>A: order, or a reason it was refused
 ```
 
-The cart lock makes simultaneous calls run one after another; a test sends several at once and gets exactly one order. Orders above ₹2,000 also need `acknowledge_high_value`.
+The cart lock makes simultaneous calls run one after another; a test sends several at once and gets exactly one order. Orders above ₹2,000 also need `acknowledge_high_value`, and orders over the usual budget need `acknowledge_over_budget`.
 
 **Limit of this design:** an outside assistant controls its own conversation, so the server cannot prove that a person said yes. It guarantees a valid, fresh, single-use id; approval relies on the assistant asking before it runs `place_order`. In Genie, code enforces it.
 
@@ -131,6 +131,7 @@ The cart lock makes simultaneous calls run one after another; a test sends sever
 | Closed restaurants and other cities | Refused at add, preview and place |
 | Spending limit stated by the user | Stored on the cart; only the user's own words can raise it |
 | Above ₹2,000 | A second yes |
+| Over the profile's usual budget | Refused until acknowledged; the preview shows the warning first |
 | Injected restaurant text | Descriptions are never returned by any endpoint or tool, so no model sees them. No tool can change the address |
 
 ## Genie
@@ -153,7 +154,7 @@ flowchart TD
 - Code reads approval, spending limits and allergies from the user's words, in English and Hinglish. A pending preview lasts for one message.
 - The preview the user approves is written from the database, not by the model.
 - **Deciding to ask or act:** act when a message names a dish, cuisine, meal, diet, price or taste. Ask only when nothing narrows the choice, or a reference such as "make it two" has nothing to refer to.
-- Models are tried in order: three Groq models, Gemini, then Claude. A rate limit, error, empty reply or 30 seconds of silence moves to the next.
+- Models are tried in order: three Groq models, Gemini, then Claude. A rate limit, error, empty reply or 20 seconds of silence moves to the next.
 
 ## Order lifecycle
 

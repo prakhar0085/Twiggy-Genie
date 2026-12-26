@@ -52,6 +52,13 @@ def register(
                 "time and getting a yes"
             ),
         ] = False,
+        acknowledge_over_budget: Annotated[
+            bool,
+            Field(
+                description="Preview says over_budget: set true only after telling the user it "
+                "is over their budget and getting a yes"
+            ),
+        ] = False,
     ) -> PlacedOrder:
         """Place the previewed order. Call only after the user has said yes to the preview."""
         async with caller(database) as (db, user):
@@ -60,6 +67,7 @@ def register(
                 user,
                 confirmation_id,
                 acknowledge_high_value=acknowledge_high_value,
+                acknowledge_over_budget=acknowledge_over_budget,
                 enforce_hours=settings.enforce_open_hours,
                 step_seconds=settings.sim_step_seconds,
             )

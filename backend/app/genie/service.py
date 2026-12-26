@@ -157,6 +157,7 @@ class Genie:
             tools["place_order"],
             confirmation_id=pending.confirmation_id,
             acknowledge_high_value=pending.needs_second_yes,
+            acknowledge_over_budget=pending.over_budget,
         )
         if result.status == "error":
             return self._said(conversation, text, f"I could not place it. {_reason(result)}")
@@ -194,7 +195,10 @@ class Genie:
             return self._said(conversation, text, f"{lead}\n\n{_reason(result)}".strip())
         preview = result.artifact["structured_content"]
         pending = Pending(
-            preview["confirmation_id"], preview["total"], preview["requires_high_value_ack"]
+            preview["confirmation_id"],
+            preview["total"],
+            preview["requires_high_value_ack"],
+            over_budget=preview["over_budget"],
         )
         reply = f"{lead}\n\n{replies.preview_card(preview)}".strip()
         return self._said(conversation, text, reply, pending=pending, preview=preview)

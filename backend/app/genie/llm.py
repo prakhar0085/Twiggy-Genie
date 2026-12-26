@@ -20,7 +20,7 @@ from app.core.errors import DomainError
 logger = logging.getLogger(__name__)
 
 # A provider that never answers must not hold up the chat: the next model takes over.
-MODEL_SECONDS = 30
+MODEL_SECONDS = 20
 
 
 def _groq(model: str, key: SecretStr, retries: int):

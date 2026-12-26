@@ -127,6 +127,7 @@ async def place_order(
     confirmation_id: str,
     *,
     acknowledge_high_value: bool,
+    acknowledge_over_budget: bool,
     enforce_hours: bool,
     step_seconds: int,
 ) -> PlacedOrder:
@@ -157,6 +158,14 @@ async def place_order(
     address = {"address_line": user.profile.address_line, "city": user.profile.city}
     if total != shown["total"] or address != shown["address"]:
         raise DomainError("CART_CHANGED", "The price or address changed. Preview again.", 409)
+    budget = user.profile.default_budget
+    if total > budget and not acknowledge_over_budget:
+        raise DomainError(
+            "OVER_BUDGET_ACK_REQUIRED",
+            f"₹{total} is over the user's usual budget of ₹{budget}. Ask them, and only after "
+            "a yes call place_order with acknowledge_over_budget=true.",
+            409,
+        )
     if needs_high_value_ack(total) and not acknowledge_high_value:
         raise DomainError(
             "HIGH_VALUE_ACK_REQUIRED",
