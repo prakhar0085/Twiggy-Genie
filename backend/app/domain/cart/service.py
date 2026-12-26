@@ -188,6 +188,7 @@ async def describe(db: AsyncSession, user: User, cart: Cart) -> CartView:
             quantity=item.quantity,
             unit_price=dish.price,
             line_total=item.quantity * dish.price,
+            veg_type=dish.veg_type,
         )
         for item, dish in lines
     ]

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { clearCart, getCart, setQuantity } from '../../api/shop.js'
+import { addDish, clearCart, getCart, setQuantity } from '../../api/shop.js'
 
 export default function useCart() {
   const [cart, setCart] = useState(null)
@@ -29,7 +29,23 @@ export default function useCart() {
     }
   }, [])
 
+  // A card shows its own refusal next to the button, so the result is returned.
+  async function add(dishId, replace, quantity) {
+    setBusy(true)
+    setError('')
+    try {
+      setCart(await addDish(dishId, replace, quantity))
+      return { ok: true }
+    } catch (problem) {
+      return { ok: false, code: problem.code, message: problem.message }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return {
+    add,
+    refresh: () => getCart().then(setCart),
     cart,
     error,
     busy,

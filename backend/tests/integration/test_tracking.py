@@ -128,3 +128,15 @@ def test_the_stream_pushes_each_status_and_then_ends(db_schema) -> None:
 
 def test_the_stream_needs_a_login(db_server: str) -> None:
     assert httpx2.get(f"{db_server}/api/orders/stream", timeout=30).status_code == 401
+
+
+def test_the_short_order_number_works_but_only_for_its_owner(db_server: str) -> None:
+    owner, other = Customer(db_server), Customer(db_server)
+    order_id = order(owner)
+    for given in (order_id[:8], f"#{order_id[:8].upper()}", "latest"):
+        assert track(owner, given.replace("#", "%23"))["order_id"] == order_id
+    assert other.http.get(f"/api/orders/{order_id[:8]}").status_code == 404
+    for bad in (order_id[:4], "%25%25%25%25%25%25%25%25"):
+        assert owner.http.get(f"/api/orders/{bad}").status_code == 404
+    cancelled = owner.http.post(f"/api/orders/{order_id[:8]}/cancel").json()
+    assert cancelled["status"] == "CANCELLED"

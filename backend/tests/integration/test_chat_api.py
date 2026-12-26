@@ -22,7 +22,7 @@ def chat_server(db_schema: tuple[str, Engine]) -> Iterator[tuple[str, ScriptedMo
     settings = Settings(
         db_schema=db_schema[0],
         allowed_hosts="127.0.0.1",
-        chat_messages_per_minute=8,
+        chat_messages_per_minute=8,  # per user
         eval_tokens_per_minute=1000,
     )
     with serve(create_app(settings, model=model)) as base_url:
@@ -110,3 +110,23 @@ def test_a_failure_is_reported_in_the_stream(chat_server) -> None:
         events = say(client, "something spicy")
     assert events["error"]["code"] == "INTERNAL" and events["order_of"][-1] == "done"
     assert "Traceback" not in events["error"]["message"]
+
+
+def test_search_results_arrive_as_dishes_the_page_can_show(chat_server) -> None:
+    server, model = chat_server
+    model.replies = [wants("search_restaurants", query="dosa"), AIMessage("Here you go.")]
+    with shopper(server) as client:
+        events = say(client, "dosas please")
+    finished = next(data for name, data in events["tools"] if name == "tool_end")
+    assert 0 < len(finished["dishes"]) <= 6
+    first = finished["dishes"][0]
+    assert set(first) == {
+        "id",
+        "name",
+        "price",
+        "veg_type",
+        "spice_level",
+        "eta_minutes",
+        "restaurant",
+    }
+    assert first["veg_type"] == "veg"  # the profile still applies

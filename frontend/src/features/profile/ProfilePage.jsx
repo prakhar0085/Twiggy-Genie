@@ -38,7 +38,7 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <Card title="Your profile">
-        <p className="mb-4 text-sm text-gray-600">{user.email}</p>
+        <p className="mb-4 text-sm text-stone-500">{user.email}</p>
         <form onSubmit={submit} className="space-y-4">
           <ProfileFields form={form} onChange={change} />
           <Notice>{error}</Notice>

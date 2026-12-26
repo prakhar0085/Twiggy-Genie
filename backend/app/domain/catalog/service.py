@@ -68,6 +68,11 @@ def _read_query(query: str) -> tuple[list[str], bool, bool]:
     return words, veg, "spicy" in said
 
 
+def _is_dish_match(dish: Dish, restaurant: Restaurant, words: list[str]) -> bool:
+    text = f"{dish.name} | {restaurant.cuisine}".lower()
+    return all(word in text for word in words)
+
+
 def _has(column: InstrumentedAttribute[str], word: str) -> ColumnElement[bool]:
     return column.icontains(word, autoescape=True)  # % and _ are taken literally
 
@@ -157,8 +162,13 @@ async def search(
         filters.exclude_allergens,
         await _cart_allergens(db, profile),
     )
+    rows = (await db.execute(query)).all()
+    # A dish search wins over a restaurant search: "dosa" means dosas, not everything
+    # sold at "Dosa Junction". Restaurant names count only when no dish matches.
+    if words and (named := [row for row in rows if _is_dish_match(*row, words)]):
+        rows = named
     grouped: dict[str, tuple[Restaurant, list[DishInfo]]] = {}
-    for dish, restaurant in (await db.execute(query)).all():
+    for dish, restaurant in rows:
         if not restrictions.allows(dish):
             continue
         info = _dish_info(dish, _travel(restaurant, profile))

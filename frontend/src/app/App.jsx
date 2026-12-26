@@ -10,7 +10,7 @@ import { AuthProvider, useAuth } from './auth.jsx'
 function Private({ children }) {
   const { user, loading, problem } = useAuth()
   const location = useLocation()
-  if (loading) return <p className="p-8 text-gray-500">Loading...</p>
+  if (loading) return <p className="p-8 text-stone-500">Loading...</p>
   if (problem) return <p className="p-8 text-red-700">{problem}</p>
   return user ? children : <Navigate to="/login" replace state={{ from: location.pathname }} />
 }

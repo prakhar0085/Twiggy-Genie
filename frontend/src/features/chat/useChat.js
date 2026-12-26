@@ -46,7 +46,7 @@ export default function useChat(userId, { onCart, onOrder }) {
   }, [storageKey])
 
   async function send(text) {
-    const reply = { role: 'assistant', text: '', tools: [], pending: true }
+    const reply = { role: 'assistant', text: '', tools: [], pending: true, live: true }
     setMessages((all) => [...all, { role: 'user', text, tools: [] }, reply])
     setBusy(true)
     const update = (change) =>

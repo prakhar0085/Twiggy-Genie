@@ -30,12 +30,13 @@ from app.db.session import Database
 from app.domain.auth import service as auth
 from app.domain.cart import service as carts
 from app.domain.checkout.service import HIGH_VALUE_LIMIT
+from app.domain.orders.service import order_history
 from app.genie import replies
 from app.genie.conversation import Blocked, Conversation, Pending, compact
 from app.genie.events import Emit, ToolTrace, ignore, text_of
 from app.genie.graph import ASK_USER_CODES, MAX_TOOL_ROUNDS, build_graph
 from app.genie.prompts import context_message
-from app.genie.understand import is_bare_reference, is_yes, read_constraints
+from app.genie.understand import is_bare_reference, is_yes, means_past, read_constraints
 
 GAVE_UP = "I could not finish that. Could you say it a different way?"
 TOKEN_DAYS = 1 / 24  # one hour; revoked as soon as the turn ends
@@ -75,9 +76,16 @@ class Genie:
                     db, user, max_total=raised or stated.max_total, allergens=stated.allergens
                 )
             cart = await carts.view_cart(db, user)
-            context = context_message(user.profile, cart)
+            past = await order_history(db, user_id)
+            context = context_message(user.profile, cart, past)
 
-        if is_bare_reference(text) and not cart.items and not conversation.history:
+        nothing_to_refer_to = not cart.items and not conversation.history
+        # "My usual" does mean something to someone who has ordered before.
+        if (
+            is_bare_reference(text)
+            and nothing_to_refer_to
+            and not (past.total and means_past(text))
+        ):
             return self._said(conversation, text, replies.WHICH_DISH)
 
         async with self._tools(user_id) as tools:

@@ -108,3 +108,12 @@ def test_spicy_and_vegetarian_said_as_words_become_filters(client: httpx2.Client
     assert found
     for dish in (d for r in found for d in r["dishes"]):
         assert dish["veg_type"] == "veg" and dish["spice_level"] >= 3
+
+
+def test_a_dish_word_in_a_restaurant_name_does_not_return_its_whole_menu(
+    client: httpx2.Client,
+) -> None:
+    found = search(client, query="dosas")["restaurants"]
+    assert found and all("Dosa" in d["name"] for r in found for d in r["dishes"])
+    named = search(client, query="dosa junction")["restaurants"]
+    assert named and all(r["name"].startswith("Dosa Junction") for r in named)

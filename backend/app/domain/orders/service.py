@@ -6,10 +6,12 @@ read catches it up.
 """
 
 import math
+import re
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
@@ -19,6 +21,10 @@ from app.schemas.order import DeliveryAddress, OrderEventView, OrderView
 
 FLOW = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 CANCELLABLE = ("PLACED", "ACCEPTED")
+# The order number shown to people is the first 8 characters of the id.
+SHORT_ID_LENGTH = 8
+_ID_PREFIX = re.compile(r"[0-9a-f][0-9a-f-]{7,35}")
+_LATEST = {"", "latest", "last", "my order"}
 
 
 def advance(db: AsyncSession, order: Order, now: datetime, step_seconds: int) -> None:
@@ -57,18 +63,19 @@ async def _locked_order(
 
     Another user's order is reported exactly like one that does not exist.
     """
-    query = select(Order).where(Order.user_id == user_id)
+    query = select(Order).where(Order.user_id == user_id).order_by(Order.created_at.desc())
     if order_id is None:
-        query = query.order_by(Order.created_at.desc()).limit(1)
+        query = query.limit(1)
     else:
-        try:
-            query = query.where(Order.id == uuid.UUID(order_id))
-        except ValueError:
-            raise DomainError("NOT_FOUND", "No such order.", 404) from None
-    order = await db.scalar(query.with_for_update())
-    if order is None:
+        wanted = order_id.strip().lstrip("#").lower()
+        if not _ID_PREFIX.fullmatch(wanted):
+            raise DomainError("NOT_FOUND", "No such order.", 404)
+        query = query.where(cast(Order.id, String).startswith(wanted)).limit(2)
+    matches = (await db.scalars(query.with_for_update())).all()
+    if len(matches) != 1:  # none, or a short number that fits two orders
         message = "No such order." if order_id else "You have no orders yet."
         raise DomainError("NOT_FOUND", message, 404)
+    order = matches[0]
     now = await _now(db)
     advance(db, order, now, step_seconds)
     await db.flush()
@@ -113,6 +120,8 @@ async def _view(db: AsyncSession, order: Order, now: datetime) -> OrderView:
 async def track_order(
     db: AsyncSession, user_id: uuid.UUID, order_id: str | None, *, step_seconds: int
 ) -> OrderView:
+    if order_id is not None and order_id.strip().lower() in _LATEST:
+        order_id = None
     order, now = await _locked_order(db, user_id, order_id, step_seconds)
     view = await _view(db, order, now)
     await db.commit()
@@ -148,3 +157,60 @@ async def list_orders(
         .limit(limit)
     )
     return [await track_order(db, user_id, str(i), step_seconds=step_seconds) for i in ids.all()]
+
+
+@dataclass(frozen=True)
+class PastOrder:
+    number: str
+    restaurant: str
+    status: str
+    total: int
+    dishes: list[str]  # "2 x Masala Dosa (D0018)"
+
+
+@dataclass(frozen=True)
+class OrderHistory:
+    total: int
+    cancelled: int
+    recent: list[PastOrder]  # newest first
+
+
+async def order_history(db: AsyncSession, user_id: uuid.UUID, *, limit: int = 5) -> OrderHistory:
+    """What the user has ordered before, for questions like "my usual"."""
+    counts = dict(
+        (
+            await db.execute(
+                select(Order.status, func.count())
+                .where(Order.user_id == user_id)
+                .group_by(Order.status)
+            )
+        ).all()
+    )
+    rows = (
+        await db.execute(
+            select(Order, Restaurant.name)
+            .join(Restaurant, Order.restaurant_id == Restaurant.id)
+            .where(Order.user_id == user_id)
+            .order_by(Order.created_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    items = await db.scalars(
+        select(OrderItem).where(OrderItem.order_id.in_([order.id for order, _ in rows]))
+    )
+    dishes: dict[uuid.UUID, list[str]] = {}
+    for item in items:
+        dishes.setdefault(item.order_id, []).append(
+            f"{item.quantity} x {item.name} ({item.dish_id})"
+        )
+    recent = [
+        PastOrder(
+            number=str(order.id)[:SHORT_ID_LENGTH],
+            restaurant=name,
+            status=order.status,
+            total=order.total,
+            dishes=dishes.get(order.id, []),
+        )
+        for order, name in rows
+    ]
+    return OrderHistory(sum(counts.values()), counts.get("CANCELLED", 0), recent)

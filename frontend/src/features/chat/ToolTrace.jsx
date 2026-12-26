@@ -1,36 +1,58 @@
-const LABELS = {
-  search_restaurants: 'Searching restaurants',
-  get_menu: 'Reading the menu',
-  add_to_cart: 'Updating your cart',
-  view_cart: 'Checking your cart',
-  preview_order: 'Preparing the preview',
-  place_order: 'Placing your order',
-  track_order: 'Tracking your order',
-  cancel_order: 'Cancelling your order',
-}
+import { useState } from 'react'
 
-const ICONS = {
-  running: <span className="inline-block animate-spin text-orange-600">◌</span>,
-  success: <span className="text-green-700">✓</span>,
-  error: <span className="text-red-700">✕</span>,
-}
+import Icon from '../../components/Icon.jsx'
+import { TOOL_LABELS } from './labels.js'
 
-export default function ToolTrace({ tools }) {
-  if (!tools.length) return null
+function Marker({ status }) {
+  if (status === 'running') {
+    return <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-stone-300 border-t-brand-600" />
+  }
+  const failed = status === 'error'
   return (
-    <ol aria-label="Tool calls" className="mb-2 space-y-1 text-sm">
-      {tools.map((tool) => (
-        <li key={tool.id} className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5">
-          <details>
-            <summary className="flex cursor-pointer items-center gap-2">
-              {ICONS[tool.status]}
-              <span className="font-medium">{LABELS[tool.name] ?? tool.name}</span>
-              <span className={tool.status === 'error' ? 'text-red-700' : 'text-gray-600'}>
+    <span className={`grid h-3.5 w-3.5 place-items-center rounded-md text-white ${failed ? 'bg-red-600' : 'bg-green-600'}`}>
+      <Icon name={failed ? 'cross' : 'check'} className="h-2.5 w-2.5" />
+    </span>
+  )
+}
+
+// The steps Genie took, as a short timeline. Each opens to show what was sent.
+export default function ToolTrace({ tools, latest }) {
+  const [chosen, setChosen] = useState(null) // the user's own choice wins
+  if (!tools.length) return null
+  const open = chosen ?? latest
+  const seconds = tools.reduce((sum, tool) => sum + (tool.ms ?? 0), 0) / 1000
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setChosen(true)} aria-expanded="false"
+        className="mb-2 flex items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1 text-xs text-stone-500 hover:border-stone-400 hover:text-ink">
+        <Icon name="check" className="h-3 w-3 text-green-600" />
+        {tools.length} {tools.length === 1 ? 'step' : 'steps'} · {seconds.toFixed(1)}s
+      </button>
+    )
+  }
+  return (
+    <ol aria-label="Tool calls" className="mb-3">
+      {tools.map((tool, index) => (
+        <li key={tool.id} className="rise relative pl-6 text-[13px]">
+          {index < tools.length - 1 && <span className="absolute top-5 bottom-0 left-[6.5px] w-px bg-stone-200" />}
+          <span className="absolute top-[7px] left-0">
+            <Marker status={tool.status} />
+          </span>
+          <details className="group py-1">
+            <summary className="flex list-none items-baseline gap-2">
+              <span className="shrink-0 font-medium text-stone-700 group-hover:text-ink">
+                {TOOL_LABELS[tool.name] ?? tool.name}
+              </span>
+              <span className={`min-w-0 truncate ${tool.status === 'error' ? 'text-red-700' : 'text-stone-500'}`}>
                 {tool.summary}
               </span>
-              {tool.ms !== undefined && <span className="ml-auto text-gray-400">{tool.ms} ms</span>}
+              {tool.ms !== undefined && (
+                <span className="ml-auto shrink-0 text-xs text-stone-400 tabular-nums">
+                  {(tool.ms / 1000).toFixed(1)}s
+                </span>
+              )}
             </summary>
-            <pre className="mt-1 overflow-x-auto text-xs text-gray-600">
+            <pre className="mt-1 overflow-x-auto rounded-md bg-stone-100 p-2 text-[11px] text-stone-600">
               {tool.name}({JSON.stringify(tool.args)})
             </pre>
           </details>

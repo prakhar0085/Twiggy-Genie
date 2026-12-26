@@ -7,10 +7,12 @@ export default function McpToken() {
   const [token, setToken] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
 
   async function run(action) {
     setError('')
     setMessage('')
+    setCopied(false)
     try {
       await action()
     } catch (problem) {
@@ -19,6 +21,11 @@ export default function McpToken() {
   }
 
   const create = () => run(async () => setToken((await createMcpToken()).token))
+  const copy = () =>
+    run(async () => {
+      await navigator.clipboard.writeText(token)
+      setCopied(true)
+    })
   const revoke = () =>
     run(async () => {
       await revokeMcpTokens()
@@ -28,9 +35,9 @@ export default function McpToken() {
 
   return (
     <Card title="Connect another assistant">
-      <p className="mb-3 text-sm text-gray-600">
+      <p className="mb-3 text-sm text-stone-600">
         Order from Claude, Cursor or any MCP client. Server address:{' '}
-        <code className="rounded bg-gray-100 px-1">{window.location.origin}/mcp</code>
+        <code className="rounded bg-stone-100 px-1">{window.location.origin}/mcp</code>
       </p>
       <div className="flex gap-2">
         <Button type="button" onClick={create}>Create token</Button>
@@ -39,7 +46,10 @@ export default function McpToken() {
       {token && (
         <div className="mt-3">
           <p className="text-sm font-medium">Copy it now. It is not shown again.</p>
-          <code className="mt-1 block break-all rounded bg-gray-100 p-2 text-sm">{token}</code>
+          <code className="mt-1 block break-all rounded bg-stone-100 p-2 text-sm">{token}</code>
+          <Button type="button" variant="secondary" className="mt-2" onClick={copy}>
+            {copied ? 'Copied' : 'Copy token'}
+          </Button>
         </div>
       )}
       <div className="mt-3 space-y-2">

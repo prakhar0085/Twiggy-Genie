@@ -177,6 +177,10 @@ Not deployed yet.
 
 Not available yet.
 
+## Artwork
+
+Food artwork on the sign-in pages is from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence (`frontend/src/assets/fluent/LICENSE.txt`).
+
 ## AI usage log
 
 | Date | Tool | What it produced | What I checked or changed |
@@ -207,3 +211,14 @@ Not available yet.
 | 2026-12-25 | Claude Code | Signup, login and profile pages; checked in a real browser | |
 | 2026-12-25 | Claude Code | Chat page with live tool trace and order preview; checked in a real browser | |
 | 2026-12-25 | Claude Code | Live cart panel and order tracking over SSE; checked in a real browser | |
+| 2026-12-25 | Claude Code | Live status line and typing effect in the chat | |
+| 2026-12-25 | Claude Code | Cleaner reply formatting | |
+| 2026-12-25 | Claude Code | UI redesign: receipt-style preview, delivery progress, mobile cart; checked in a browser | |
+| 2026-12-25 | Claude Code | Fixed tracking by the short order number, found in manual testing | |
+| 2026-12-25 | Claude Code | Genie answers from past orders, including your usual | |
+| 2026-12-25 | Claude Code | Dish cards with one-click add, and checkout from the cart | |
+| 2026-12-25 | Claude Code | Fixed dish search returning whole menus of restaurants named after the dish | |
+| 2026-12-25 | Claude Code | Restructured chat, cart and orders screens; checked in a browser | |
+| 2026-12-25 | Claude Code | Illustration on the login and signup pages using Fluent Emoji artwork | |
+| 2026-12-25 | Claude Code | Two-step signup with diet tiles, refreshed login; checked in a browser | |
+| 2026-12-25 | Claude Code | Full-width chat with compact cart and order panels; checked in a browser | |

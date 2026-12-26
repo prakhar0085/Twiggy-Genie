@@ -32,12 +32,20 @@ _ALLERGIC_TO = re.compile(
 _WITHOUT = re.compile(r"(?:\bno|\bwithout)\s+([a-z]+(?: nuts?)?)|\b([a-z]+)[- ](?:free|allergy)\b")
 
 
+_PAST = re.compile(r"\b(usual|same|again|last time)\b")
+
+
 def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
 
 
 def is_yes(text: str) -> bool:
     return bool(_YES.fullmatch(_plain(text)))
+
+
+def means_past(text: str) -> bool:
+    """Words that point at an earlier order, such as "my usual"."""
+    return bool(_PAST.search(_plain(text)))
 
 
 def is_bare_reference(text: str) -> bool:

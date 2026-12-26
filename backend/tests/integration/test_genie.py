@@ -227,3 +227,20 @@ def test_a_preview_the_model_made_is_not_repeated(session: Session) -> None:
     turn = session.say(model, "one of those")
     assert [m.name for m in tool_results(turn)] == ["add_to_cart", "preview_order"]
     assert turn.preview["total"] == PLAIN["price"] and turn.conversation.pending
+
+
+def test_genie_knows_past_orders_and_the_usual(session: Session) -> None:
+    first = ScriptedModel(AIMessage("None yet."))
+    session.say(first, "how many orders did i place so far")
+    assert "Past orders: none yet." in first.seen[0][0].content
+
+    shown = session.say(add(), "one of those")
+    session.say(silent(), "yes", after=shown)
+    later = ScriptedModel(AIMessage("One so far."))
+    session.say(later, "how many orders did i place so far")
+    system = later.seen[0][0].content
+    assert "Orders placed so far: 1 " in system and PLAIN["id"] in system
+    assert orders(session)[0]["order_id"][:8] in system
+
+    usual = ScriptedModel(wants("add_to_cart", dish_id=PLAIN["id"]), AIMessage("Your usual."))
+    assert session.say(usual, "my usual please").preview  # a new chat, yet not asked "which?"
