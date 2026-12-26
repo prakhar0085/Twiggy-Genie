@@ -175,7 +175,15 @@ Not deployed yet.
 
 ## Test logins
 
-Not available yet.
+The seed script creates these accounts and resets them each time it runs. The login page has a button for each. The password, `GenieDemo2026`, is public on purpose.
+
+| Email | City | Diet | Allergy | Usual budget |
+|---|---|---|---|---|
+| `demo-veg@example.com` | Bengaluru | Vegetarian | peanut | ₹500 |
+| `demo-jain@example.com` | Delhi | Jain | gluten | ₹600 |
+| `demo-nonveg@example.com` | Mumbai | Non-vegetarian | shellfish | ₹800 |
+
+Everyone using a demo account shares its cart and orders. Sign up for a private one.
 
 ## Artwork
 
@@ -271,3 +279,4 @@ What the first run showed, and what changed:
 | 2026-12-25 | Claude Code | Two-step signup with diet tiles, refreshed login; checked in a browser | |
 | 2026-12-25 | Claude Code | Full-width chat with compact cart and order panels; checked in a browser | |
 | 2026-12-26 | Claude Code | Eval runner and graders; fixes for the failures found; model time limit | |
+| 2026-12-26 | Claude Code | Demo accounts with one-click login | |

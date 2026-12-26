@@ -16,6 +16,7 @@ from app.core.config import REPO_ROOT, get_settings
 from app.db.models import Dish, Restaurant
 from app.domain.cities import CITIES
 from app.domain.guardrails.allergens import KNOWN_ALLERGENS
+from scripts.demo_accounts import ensure_demo_accounts
 
 DATA_DIR = REPO_ROOT / "data" / "twiggy_genie_v1"
 
@@ -86,9 +87,10 @@ def main() -> None:
     engine = create_engine(url, connect_args={"prepare_threshold": None})
     try:
         restaurants, dishes = seed(engine)
+        accounts = ensure_demo_accounts(engine)
     finally:
         engine.dispose()
-    print(f"Loaded {restaurants} restaurants and {dishes} dishes.")
+    print(f"Loaded {restaurants} restaurants, {dishes} dishes and {accounts} demo accounts.")
 
 
 if __name__ == "__main__":
