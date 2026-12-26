@@ -1,5 +1,7 @@
 """Restaurant search and menus. No FastAPI, no LLM."""
 
+import re
+
 from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -53,19 +55,39 @@ _FILLER = {
 }
 _VEG_WORDS = {"veg", "vegetarian", "veggie"}
 _SPICY = 3
+CUISINES = (
+    "Biryani",
+    "Chinese",
+    "Desserts",
+    "Healthy",
+    "North Indian",
+    "Seafood",
+    "South Indian",
+    "Street Food",
+)
+# Too broad to narrow anything here: every kitchen in the data is one of the above.
+_ANY_CUISINE = {"any", "indian", "all"}
+_FREE_FROM = re.compile(r"\b\w+[- ]free\b")
 
 
-def _read_query(query: str) -> tuple[list[str], bool, bool]:
-    """(words to match, veg wanted, spicy wanted).
+def _known_cuisine(said: str) -> str | None:
+    """The data's name for a cuisine: "dessert" means "Desserts"."""
+    wanted = said.lower().rstrip("s")
+    return next((c for c in CUISINES if c.lower().rstrip("s") == wanted), None)
+
+
+def _read_query(query: str) -> tuple[list[str], bool, bool, bool]:
+    """(words to match, veg wanted, spicy wanted, Jain wanted).
 
     "veg", "spicy" and the like describe a dish instead of naming it, so requiring them
     in the name would find nothing. Plural "s" is removed: "dosas" finds "Masala Dosa".
     """
-    said = query.lower().replace(",", " ").split()
+    # "gluten free" is an allergy, handled by the allergen rules, not a dish name.
+    said = _FREE_FROM.sub(" ", query.lower().replace(",", " ")).split()
     veg = bool(_VEG_WORDS & set(said)) and "non" not in said
-    words = [w for w in said if w not in _FILLER | _VEG_WORDS | {"spicy"}]
+    words = [w for w in said if w not in _FILLER | _VEG_WORDS | {"spicy", "jain"}]
     words = [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
-    return words, veg, "spicy" in said
+    return words, veg, "spicy" in said, "jain" in said
 
 
 def _is_dish_match(dish: Dish, restaurant: Restaurant, words: list[str]) -> bool:
@@ -127,10 +149,16 @@ async def search(
         .join(Restaurant, Dish.restaurant_id == Restaurant.id)
         .where(Restaurant.city == profile.city, Restaurant.is_open)
     )
-    words, veg_named, spicy_named = _read_query(filters.query or "")
+    words, veg_named, spicy_named, jain_named = _read_query(filters.query or "")
     cuisine = (filters.cuisine or "").strip()
     if cuisine.lower() in _VEG_WORDS:  # a diet, though models often send it as a cuisine
         cuisine, veg_named = "", True
+    elif cuisine.lower() == "jain":
+        cuisine, jain_named = "", True
+    elif cuisine.lower() in _ANY_CUISINE:
+        cuisine = ""
+    else:
+        cuisine = _known_cuisine(cuisine) or cuisine
     if words:
         # Either a dish search ("chinese noodles": each word in the dish name or cuisine)
         # or a restaurant search (every word in its name). Words are never split between
@@ -145,6 +173,8 @@ async def search(
         query = query.where(Restaurant.cuisine.ilike(cuisine))
     if spicy_named:
         query = query.where(Dish.spice_level >= _SPICY)
+    if jain_named:
+        query = query.where(Dish.veg_type == "veg", Dish.jain_friendly)
     if filters.veg_only or veg_named:
         query = query.where(Dish.veg_type == "veg")
     if filters.min_rating is not None:

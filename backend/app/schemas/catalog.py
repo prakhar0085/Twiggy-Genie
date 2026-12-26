@@ -11,7 +11,12 @@ class SearchFilters(BaseModel):
     query: str | None = Field(
         default=None, max_length=80, description="Dish, cuisine or restaurant"
     )
-    cuisine: str | None = Field(default=None, max_length=40)
+    cuisine: str | None = Field(
+        default=None,
+        max_length=40,
+        description="Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian "
+        "or Street Food. Leave out unless the user asked for one.",
+    )
     veg_only: bool = False
     exclude_allergens: list[str] = Field(
         default_factory=list, max_length=20, description="Added to the profile's allergens"

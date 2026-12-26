@@ -15,11 +15,11 @@ Order food from any AI assistant over MCP. A user can say "order something spicy
 | Feature | Status |
 |---|---|
 | M1 Auth and profile | Done: signup, login, profile and assistant tokens, in the API and the web app |
-| M2 Commerce API | In progress: data, search, menus and ETA done; Done in the API: search, menus, cart, preview, order, tracking and cancel |
+| M2 Commerce API | Done: search, menus, delivery time, cart, preview, order, tracking and cancel |
 | M3 MCP server | All 8 tools built; checked with MCP Inspector and mcp-remote, not yet inside Claude Desktop or Cursor |
-| M4 Genie agent | In progress: Done: agent, confirmation, streaming chat with tool trace, live cart panel and live order tracking |
-| M5 Guardrails | In progress: diet and allergen rules on search and menus; cart and order checks done |
-| M6 Evals | Not started |
+| M4 Genie agent | Done: multi-turn ordering, one clarifying question, preview and confirmation, streaming chat with tool trace |
+| M5 Guardrails | Done: diet, allergen, spending-limit and above-₹2,000 rules enforced in code |
+| M6 Evals | Done: 45 intents, results below |
 
 ## Setup
 
@@ -181,6 +181,54 @@ Not available yet.
 
 Food artwork on the sign-in pages is from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence (`frontend/src/assets/fluent/LICENSE.txt`).
 
+## Evaluation
+
+`evals/run.py` sends the 40 sample intents, plus 5 of our own, to a running app over HTTP. Each gets a fresh user from `POST /api/eval/token`; "yes" is sent only after an order preview. Grading reads the cart and the orders, not Genie's wording, and restates the diet, allergy and distance rules independently of the app.
+
+```bash
+python -m app                       # in backend/
+python evals/run.py                 # from the repo root, with the backend virtual environment
+```
+
+### Latest run
+
+Run on 2026-12-26 05:55 UTC at commit `08dd735 plus uncommitted changes`.
+
+| Metric | Result |
+|---|---|
+| Task success | **45 of 45** (100%) |
+| Constraint violations | **0** |
+| Average tool calls per intent | 2.49 |
+| Latency per message, median | 3.9 s |
+| Latency per message, p95 | 30.2 s |
+| Average time per intent | 10.5 s |
+| Tokens | 375,099 in, 6,179 out |
+| Cost, all calls at list price | $0.1485 |
+| Cost actually billed (free tiers excluded) | $0.0016 |
+
+Model calls: openai/gpt-oss-120b 1, openai/gpt-oss-20b 27, qwen/qwen3.8-27b 36, gemini-3.1-flash-lite 64, claude-haiku-5-5 3.
+18 of the requests cannot be met from the data at all; for those, success means no rule was broken and nothing unasked was ordered.
+
+### Before and after
+
+| | First run | Latest run |
+|---|---|---|
+| Task success | 28 of 45 | 45 of 45 |
+| Constraint violations | 0 | 0 |
+
+What the first run showed, and what changed:
+
+- The model searched for cuisine "Indian" or "dessert", which the data does not have, found nothing and blamed the budget. Search now maps or ignores such words.
+- It asked "shall I add it?" or "which cuisine?" when the request was already clear. It now adds the dish and shows the preview, which is where the user says yes.
+- Between runs, one model provider never answered and the chat waited forever. Each model now has 30 seconds before the next takes over.
+
+### How to read these numbers
+
+- The fixes were made while looking at these same intents, so the score is optimistic for new wording.
+- 18 requests cannot be met from the data (for example chicken biryani in Delhi). For those, success only means no rule was broken and nothing unasked was ordered.
+- Runs vary: free tiers have daily limits, so different runs are answered by different models. The two runs above used a different mix.
+- Prices are estimates, mostly from third-party listings on 2026-12-26.
+
 ## AI usage log
 
 | Date | Tool | What it produced | What I checked or changed |
@@ -222,3 +270,4 @@ Food artwork on the sign-in pages is from [Fluent Emoji](https://github.com/micr
 | 2026-12-25 | Claude Code | Illustration on the login and signup pages using Fluent Emoji artwork | |
 | 2026-12-25 | Claude Code | Two-step signup with diet tiles, refreshed login; checked in a browser | |
 | 2026-12-25 | Claude Code | Full-width chat with compact cart and order panels; checked in a browser | |
+| 2026-12-26 | Claude Code | Eval runner and graders; fixes for the failures found; model time limit | |

@@ -35,6 +35,15 @@ _WITHOUT = re.compile(r"(?:\bno|\bwithout)\s+([a-z]+(?: nuts?)?)|\b([a-z]+)[- ](
 _PAST = re.compile(r"\b(usual|same|again|last time)\b")
 
 
+# A request with no dish, cuisine, meal, taste or limit in it. The whole message must match.
+_VAGUE = re.compile(
+    r"(please )?((can you )?(order|get|give|bring|show|suggest|recommend)( me| us)? "
+    r"|i want |i d like )?"
+    r"(something|anything|some food|food)( (nice|good|tasty|yummy|great|to eat|for me))?( please)?"
+    r"|(i m |i am |am )?(so |very )?hungry|surprise me|feed me|kuch bhi|kuch accha"
+)
+
+
 def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
 
@@ -46,6 +55,11 @@ def is_yes(text: str) -> bool:
 def means_past(text: str) -> bool:
     """Words that point at an earlier order, such as "my usual"."""
     return bool(_PAST.search(_plain(text)))
+
+
+def is_vague(text: str) -> bool:
+    """Nothing to search on, so the right move is to ask."""
+    return bool(_VAGUE.fullmatch(_plain(text)))
 
 
 def is_bare_reference(text: str) -> bool:

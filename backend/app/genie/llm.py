@@ -4,6 +4,7 @@ Models are tried in the order of LLM_MODELS. When one is rate limited or fails, 
 next takes over. A model whose provider has no API key is left out.
 """
 
+import asyncio
 import logging
 from typing import Any
 
@@ -17,6 +18,9 @@ from app.core.config import Settings
 from app.core.errors import DomainError
 
 logger = logging.getLogger(__name__)
+
+# A provider that never answers must not hold up the chat: the next model takes over.
+MODEL_SECONDS = 30
 
 
 def _groq(model: str, key: SecretStr, retries: int):
@@ -52,22 +56,24 @@ PROVIDERS = {
 class FallbackModel:
     """Several chat models that behave as one."""
 
-    def __init__(self, models: list[tuple[str, Any]]) -> None:
-        self.models = models
+    def __init__(self, models: list[tuple[str, Any]], seconds: float = MODEL_SECONDS) -> None:
+        self.models, self.seconds = models, seconds
 
     @property
     def names(self) -> list[str]:
         return [name for name, _ in self.models]
 
     def bind_tools(self, tools: list) -> "FallbackModel":
-        return FallbackModel([(name, model.bind_tools(tools)) for name, model in self.models])
+        bound = [(name, model.bind_tools(tools)) for name, model in self.models]
+        return FallbackModel(bound, self.seconds)
 
     async def ainvoke(self, messages: list[BaseMessage]) -> AIMessage:
         messages = [_portable(m) for m in messages]
         failure = None
         for name, model in self.models:
             try:
-                reply = await model.ainvoke(messages)
+                async with asyncio.timeout(self.seconds):
+                    reply = await model.ainvoke(messages)
             except Exception as error:
                 failure = error
                 # The type only: provider messages can echo parts of a request.

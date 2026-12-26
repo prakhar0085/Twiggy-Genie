@@ -8,7 +8,7 @@ import contextlib
 import re
 import uuid
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from fastmcp import Client
@@ -36,7 +36,13 @@ from app.genie.conversation import Blocked, Conversation, Pending, compact
 from app.genie.events import Emit, ToolTrace, ignore, text_of
 from app.genie.graph import ASK_USER_CODES, MAX_TOOL_ROUNDS, build_graph
 from app.genie.prompts import context_message
-from app.genie.understand import is_bare_reference, is_yes, means_past, read_constraints
+from app.genie.understand import (
+    is_bare_reference,
+    is_vague,
+    is_yes,
+    means_past,
+    read_constraints,
+)
 
 GAVE_UP = "I could not finish that. Could you say it a different way?"
 TOKEN_DAYS = 1 / 24  # one hour; revoked as soon as the turn ends
@@ -50,6 +56,7 @@ class Turn:
     messages: list[BaseMessage]  # what happened in this turn
     preview: dict | None = None
     order: dict | None = None
+    usage: list[dict] = field(default_factory=list)  # one entry per model call
 
 
 class Genie:
@@ -87,6 +94,9 @@ class Genie:
             and not (past.total and means_past(text))
         ):
             return self._said(conversation, text, replies.WHICH_DISH)
+        # Asked once only: whatever they answer next goes to the model.
+        if is_vague(text) and nothing_to_refer_to:
+            return self._said(conversation, text, replies.WHAT_KIND)
 
         async with self._tools(user_id) as tools:
             if pending:
@@ -214,6 +224,15 @@ class Genie:
         else:
             turn = self._said(conversation, text, state["messages"][-1].text)
 
+        turn.usage = [
+            {
+                "model": m.response_metadata.get("model_name", "unknown"),
+                "input_tokens": m.usage_metadata["input_tokens"],
+                "output_tokens": m.usage_metadata["output_tokens"],
+            }
+            for m in new
+            if isinstance(m, AIMessage) and m.usage_metadata
+        ]
         # Keep the tool calls too, so "the second one" still has ids to refer to.
         history = [*before, *new]
         last = history[-1]

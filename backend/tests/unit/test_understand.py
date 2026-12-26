@@ -2,7 +2,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.genie.graph import drop_invented_limits
-from app.genie.understand import is_bare_reference, is_yes, read_constraints
+from app.genie.understand import is_bare_reference, is_vague, is_yes, read_constraints
 
 
 @pytest.mark.parametrize(
@@ -71,3 +71,25 @@ def test_only_a_limit_the_user_typed_is_passed_on(sent: int, kept: bool) -> None
     reply = AIMessage(content="", tool_calls=[call])
     said = [HumanMessage("spicy, 300 rupees max"), HumanMessage("or up to ₹2,000")]
     assert ("max_total" in drop_invented_limits(reply, said).tool_calls[0]["args"]) is kept
+
+
+@pytest.mark.parametrize(
+    "text", ["something nice", "I'm hungry", "order something", "surprise me", "get me food please"]
+)
+def test_messages_with_nothing_to_search_on(text: str) -> None:
+    assert is_vague(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "something spicy under 300",
+        "a light lunch",
+        "something sweet",
+        "jain food, gluten free",
+        "order something from Dosa Junction 7",
+        "chicken biryani for two",
+    ],
+)
+def test_messages_that_are_enough_to_act_on(text: str) -> None:
+    assert not is_vague(text)

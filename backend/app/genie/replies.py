@@ -44,3 +44,4 @@ OTHER_RESTAURANT = (
     "dish, or tell me to keep what you have."
 )
 WHICH_DISH = "Which dish would you like? Your cart is empty."
+WHAT_KIND = "Happy to. Is there a dish or cuisine you feel like, or a price to stay under?"

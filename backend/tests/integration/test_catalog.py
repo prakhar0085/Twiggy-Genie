@@ -117,3 +117,18 @@ def test_a_dish_word_in_a_restaurant_name_does_not_return_its_whole_menu(
     assert found and all("Dosa" in d["name"] for r in found for d in r["dishes"])
     named = search(client, query="dosa junction")["restaurants"]
     assert named and all(r["name"].startswith("Dosa Junction") for r in named)
+
+
+def test_words_a_model_invents_do_not_empty_a_search(client: httpx2.Client) -> None:
+    assert search(client, cuisine="Indian", query="masala dosa")["restaurants"]
+    desserts = search(client, cuisine="dessert", max_price=150)["restaurants"]
+    assert desserts and all(r["cuisine"] == "Desserts" for r in desserts)
+    assert search(client, cuisine="Italian")["restaurants"] == []  # not quietly replaced
+
+
+def test_jain_and_free_from_wording_in_a_query(client: httpx2.Client) -> None:
+    found = search(client, query="light jain lunch, gluten free")["restaurants"]
+    assert found
+    by_id = {d["id"]: d for d in DISHES}
+    for dish in (d for r in found for d in r["dishes"]):
+        assert by_id[dish["id"]]["jain_friendly"]

@@ -52,3 +52,17 @@ def test_no_keys_at_all_is_a_clear_error() -> None:
 
 def test_an_empty_reply_counts_as_a_failure() -> None:
     assert ask(Fake(""), Fake("a real answer")) == "a real answer"
+
+
+class Silent(Fake):
+    """A provider that accepts the request and never answers."""
+
+    async def ainvoke(self, messages: list) -> AIMessage:
+        await asyncio.sleep(30)
+        return AIMessage("too late")
+
+
+def test_a_model_that_never_answers_is_given_up_on() -> None:
+    models = [("silent", Silent(None)), ("next", Fake("answered"))]
+    reply = asyncio.run(FallbackModel(models, seconds=0.1).ainvoke([HumanMessage("hi")]))
+    assert reply.content == "answered"

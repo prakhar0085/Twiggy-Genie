@@ -22,7 +22,13 @@ def register(server: MCPServer, database: Database, settings: Settings) -> None:
         query: Annotated[
             str | None, Field(max_length=80, description="Dish, cuisine or restaurant name")
         ] = None,
-        cuisine: str | None = None,
+        cuisine: Annotated[
+            str | None,
+            Field(
+                description="Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, "
+                "South Indian or Street Food. Leave out unless the user asked for one."
+            ),
+        ] = None,
         veg_only: bool = False,
         exclude_allergens: Annotated[
             list[str] | None,

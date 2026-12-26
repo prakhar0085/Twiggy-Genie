@@ -79,6 +79,8 @@ async def chat(body: ChatRequest, request: Request, user: CurrentUser, db: Db) -
                 emit("preview", turn.preview)
             if turn.order:
                 emit("order", turn.order)
+            if turn.usage:
+                emit("usage", {"calls": turn.usage})
             awaiting = bool(turn.conversation.pending or turn.conversation.blocked)
             emit("reply", {"text": turn.reply, "awaiting_yes": awaiting})
             emit("cart", cart.model_dump())
